@@ -152,7 +152,8 @@ export function PromotionsScreen() {
           </Heading>
           <Text size="sm" muted>
             At most {data.activeMax} campaigns run or wait at once; a window is at most {data.windowMaxDays}{" "}
-            days.
+            days. Running and waiting budgets together are capped at {moneyText(data.openBudgetMaxPaise)};
+            they add up to {moneyText(data.openBudgetPaise)} now.
           </Text>
           <CampaignForm
             limits={data}

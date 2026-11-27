@@ -150,6 +150,8 @@ export function promotionsView(
     delaySeconds: o.delaySeconds,
     activeMax: o.activeMax,
     budgetMaxPaise: o.budgetMaxPaise,
+    openBudgetMaxPaise: o.openBudgetMaxPaise,
+    openBudgetPaise: o.openBudgetPaise,
     windowMaxDays: o.windowMaxDays,
     percentMin: o.percentMin,
     percentMax: o.percentMax,

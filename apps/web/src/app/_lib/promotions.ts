@@ -33,6 +33,9 @@ export interface PromotionsResponse {
   delaySeconds: number;
   activeMax: number;
   budgetMaxPaise: string;
+  /** The ceiling on running and waiting budgets together, and what they add up to now. */
+  openBudgetMaxPaise: string;
+  openBudgetPaise: string;
   windowMaxDays: number;
   percentMin: number;
   percentMax: number;

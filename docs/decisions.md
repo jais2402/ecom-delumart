@@ -106,9 +106,9 @@ Migrations 0100 to 0103; `packages/core/src/pay`; routes `POST /api/v1/checkout-
 | Analytics | `payment_method_selected`, `payment_challenge_issued`, `payment_challenge_passed`, `payment_challenge_failed`: server events with one prop, `method` (one of four names); no user id, visitor, code or amount. |
 | Not in this round | Pay on delivery, further banks, a console screen for the method settings (the API and the queue exist), a refund screen, SMS of any kind. |
 
-### 18. Delulu Plus membership (migration 0110)
+### 18. Delulu Plus membership (migrations 0110 and 0112)
 
-Migration 0110; `packages/core/src/membership`; routes `POST /api/v1/memberships`, `POST /api/v1/memberships/quote`, `GET /api/v1/memberships` (private status), `GET /api/v1/membership-plan` (public plan); pages `/membership` (public), `/account/membership`, console `/console/membership`.
+Migrations 0110 and 0112; `packages/core/src/membership`; routes `POST /api/v1/memberships`, `POST /api/v1/memberships/quote`, `GET /api/v1/memberships` (private status), `GET /api/v1/membership-plan` (public plan); pages `/membership` (public), `/account/membership`, console `/console/membership`.
 
 | Point | Choice |
 |---|---|
@@ -120,10 +120,11 @@ Migration 0110; `packages/core/src/membership`; routes `POST /api/v1/memberships
 | Expiry and notices | Status and notices (EXPIRING, EXPIRED, RENEWED) are by the clock at read; the `membership.expiry` jobs step writes the notice rows and the one `membership_expired` event. The browser cannot record that event. |
 | Badge | Private only (profile and overview behind a session). Public pages never show who is a member. |
 | Events | `membership_purchased` (prop: scope), `membership_expired`; no user id. |
+| Quote reuse (migration 0112) | A player's unexpired OPEN membership quote of the same configuration version is returned again instead of a new row for every request; a quote of an earlier version, or an expired one, is replaced and the old row marked EXPIRED. |
 
-### 19. Platform coupons and campaigns (migration 0111)
+### 19. Platform coupons and campaigns (migrations 0111 and 0112)
 
-Migration 0111; `packages/core/src/promotions`; queue kinds `promo_campaign.create`, `promo_campaign.pause`, `promo_campaign.end`; console `/console/promotions`; `core.reconciliation_identity()` for app_jobs.
+Migrations 0111 and 0112; `packages/core/src/promotions`; queue kinds `promo_campaign.create`, `promo_campaign.pause`, `promo_campaign.end`; console `/console/promotions`; `core.reconciliation_identity()` for app_jobs.
 
 | Point | Choice |
 |---|---|
@@ -134,6 +135,10 @@ Migration 0111; `packages/core/src/promotions`; queue kinds `promo_campaign.crea
 | Budget | Decremented atomically under the campaign lock (canonical order: session, coupon, campaign, membership, ... wallets); a race test proves the cap. A session whose discount would exceed the headroom is refused at creation and again at pay. |
 | Brand revenue | Already excludes platform discounts (migration 0060); a db test (US-42) proves it. |
 | Reconciliation | `core.reconciliation_identity()` lives in the core schema so app_jobs can run it; it has platform-mint, delivery-fee and membership terms. |
+| A coupon that gives nothing (0112) | A platform coupon that would discount nothing on the cart (every line already at the ₹100 floor) is refused with `COUPON_NOT_APPLICABLE` by both pricing functions, so at quote and at pay, instead of burning the player's one redemption. The analytics `scope` prop comes from the coupon the quote carries (`couponScope`), never from an amount. |
+| Faucet ceiling (0112, decided by the coordinator) | The SUM of the budgets of ACTIVE campaigns (inside their window) plus campaigns waiting in the queue to be created may not pass `promo_open_budget_max_paise` (default ₹10 crore, clamped ₹100 to ₹10,000 crore, a registry key changed only through the delayed queue). Checked when a creation is proposed (running + waiting + this one) and again when it runs (running + this one), under the same global advisory lock (`core.promo_campaigns`) as every campaign proposal and run, so no order or concurrency can pass it; refusal is `CONFIG_VALUE_INVALID` (a run that no longer fits is FAILED and creates nothing). Paused and ended campaigns count for nothing. |
+| Creator cannot redeem (0112, decided by the coordinator) | The Super Admin who created or last changed (paused or ended) a campaign cannot redeem it: `core.promo_campaign.changed_by` is set by pause and end, and `core.coupon_problem` refuses the creator and the last changer with `COUPON_NOT_APPLICABLE` at quote and at pay. |
+| Reconciliation, more terms (0112) | `core.reconciliation_identity()` also requires SINK of MEMBERSHIP journals to equal the sum of `core.membership.price_paise`, and MINT of STARTER_GRANT and RELIEF_GRANT journals to equal the sums of the STARTER and RELIEF `ledger.grant_record` rows; `ok` is false when either differs. |
 | Events | `coupon_applied`, `coupon_rejected`, `coupon_redeemed`: no user id, no code. |
 
 ## Cannot be decided for you

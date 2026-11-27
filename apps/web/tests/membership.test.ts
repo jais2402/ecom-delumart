@@ -332,6 +332,9 @@ describe("platform campaigns: only the Super Admin's queue creates one (R6.4, US
     expect(events.rows.map((r) => r.name)).toEqual(
       expect.arrayContaining(["coupon_applied", "coupon_redeemed"]),
     );
+    // the scope is the quote's coupon scope
+    expect(events.rows.find((r) => r.name === "coupon_applied")?.props).toEqual({ scope: "PLATFORM" });
+    expect(events.rows.find((r) => r.name === "coupon_redeemed")?.props).toEqual({ scope: "PLATFORM" });
     for (const r of events.rows) {
       expect(Object.keys(r.props).every((k) => k === "scope")).toBe(true);
       expect(r.visitor_key).toBeNull();

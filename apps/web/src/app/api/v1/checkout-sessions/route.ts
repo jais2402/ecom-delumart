@@ -88,9 +88,9 @@ export const POST = route(
       }
       throw error;
     });
-    if (b.couponCode !== undefined) {
-      const platform = result.sellers.some((x) => x.platformDiscountPaise > 0n);
-      trackAfter(request, "coupon_applied", { scope: platform ? "PLATFORM" : "MERCHANT" }, analytics);
+    if (b.couponCode !== undefined && result.couponScope !== null) {
+      // the kind comes from the coupon the quote carries, never from an amount
+      trackAfter(request, "coupon_applied", { scope: result.couponScope }, analytics);
     }
     return { status: 201, json: checkoutSessionView(result) };
   },
