@@ -70,6 +70,9 @@ describe("R7 Economy: the configuration allow-list", () => {
       "delivery_fee_paise.STANDARD",
       "delivery_fee_paise.EXPRESS",
       "delivery_fee_paise.ZAP",
+      // Delulu Plus (migration 0110): the price and the period, changeable only through the queue
+      "membership_price_paise",
+      "membership_period_days",
     ]);
   });
 

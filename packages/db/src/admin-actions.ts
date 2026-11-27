@@ -58,7 +58,7 @@ export interface AdminActionPage {
 
 export interface ConfigKeyView {
   key: string;
-  kind: "percent" | "paise";
+  kind: "percent" | "paise" | "days";
   min: string;
   max: string;
   default: string;

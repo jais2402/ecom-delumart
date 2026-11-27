@@ -51,14 +51,16 @@ export function isAdminActionKind(value: unknown): value is AdminActionKind {
   return typeof value === "string" && (ADMIN_ACTION_KINDS as readonly string[]).includes(value);
 }
 
-export type ConfigValueKind = "percent" | "paise";
+export type ConfigValueKind = "percent" | "paise" | "days";
 
 export interface ConfigKeySpec {
   /** The dotted path, which is also the key the API and the audit log use. */
   key: string;
   /** Where the value sits in core.config_version.values. */
   path: readonly string[];
-  /** "percent": a whole number stored as a JSON number. "paise": money, stored as a decimal string. */
+  /**
+   * "percent" and "days": a whole number stored as a JSON number. "paise": money, stored as a decimal string.
+   */
   kind: ConfigValueKind;
   /** Inclusive bounds and the default the pricing code uses when the key is absent. */
   min: bigint;
@@ -118,6 +120,28 @@ export const CONFIG_KEYS: readonly ConfigKeySpec[] = [
     default: 5_000_000n,
     label: "Zap delivery fee",
     help: "Per seller order, in paise (up to ₹1,00,000).",
+  },
+  // Delulu Plus (migration 0110, PRD R5.5, R13): the price and the period of a membership. Changes apply to
+  // quotes made after the change; a quote already open keeps the terms it was made under.
+  {
+    key: "membership_price_paise",
+    path: ["membership_price_paise"],
+    kind: "paise",
+    min: 10_000n,
+    max: 1_000_000_000n,
+    default: 20_000_000n,
+    label: "Delulu Plus price",
+    help: "What a membership costs, in paise (₹100 to ₹1 crore). It goes to SINK, never to a seller.",
+  },
+  {
+    key: "membership_period_days",
+    path: ["membership_period_days"],
+    kind: "days",
+    min: 1n,
+    max: 365n,
+    default: 30n,
+    label: "Delulu Plus period",
+    help: "How long one membership lasts, in whole days (1 to 365).",
   },
 ];
 
@@ -185,7 +209,9 @@ export function readConfigValue(values: unknown, spec: ConfigKeySpec): bigint {
 
 /** A value for people: "5%" or "₹1,200". */
 export function describeConfigValue(spec: ConfigKeySpec, value: bigint): string {
-  return spec.kind === "percent" ? `${value}%` : formatInrExact(value as Paise);
+  if (spec.kind === "percent") return `${value}%`;
+  if (spec.kind === "days") return value === 1n ? "1 day" : `${value} days`;
+  return formatInrExact(value as Paise);
 }
 
 /**

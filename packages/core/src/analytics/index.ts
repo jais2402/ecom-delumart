@@ -36,6 +36,14 @@ export const SERVER_EVENT_NAMES = [
   "payment_challenge_issued",
   "payment_challenge_passed",
   "payment_challenge_failed",
+  // Delulu Plus (migration 0110): membership_purchased is recorded by the server after the purchase
+  // (no props); membership_expired is DATABASE-ONLY (written by the expiry step; record_event refuses it)
+  "membership_purchased",
+  "membership_expired",
+  // coupons (migration 0110): one prop, `scope` (MERCHANT or PLATFORM); never a code, an amount or a person
+  "coupon_applied",
+  "coupon_rejected",
+  "coupon_redeemed",
 ] as const;
 export const ANALYTICS_EVENT_NAMES = [...BROWSER_EVENT_NAMES, ...SERVER_EVENT_NAMES] as const;
 

@@ -1793,10 +1793,14 @@ describe("money attacks (security review)", () => {
 
     it("a membership that ends while the purchase transaction is open no longer waives delivery at commit", async () => {
       const member = await user(pool);
-      await pool.query(
-        `INSERT INTO core.membership (id, user_id, starts_at, ends_at, journal_id)
-         VALUES ($1, $2, now() - interval '1 hour', clock_timestamp() + interval '1.5 seconds', $3)`,
-        [uuidv7(), member.userId, uuidv7()],
+      // 0110: a membership row needs its purchase records, so this one is planted (triggers off); what is
+      // under test is the clock at commit, not how the row came to exist (tests/membership.test.ts covers that)
+      await plant(pool, (c) =>
+        c.query(
+          `INSERT INTO core.membership (id, user_id, starts_at, ends_at, journal_id)
+           VALUES ($1, $2, now() - interval '1 hour', clock_timestamp() + interval '1.5 seconds', $3)`,
+          [uuidv7(), member.userId, uuidv7()],
+        ),
       );
       const outcome = await commitError(pool, rawAs(member), (c) =>
         forgePurchase(c, member, { deliveryBuyer: 0n, after: (x) => x.query("SELECT pg_sleep(1.8)") }),
@@ -3175,6 +3179,8 @@ describe("money attacks (security review)", () => {
         // 0071: sign-out ends the caller's own session
         "core.end_session()",
         "core.is_published_version(uuid)",
+        // 0110: the public Delulu Plus plan (price, period and delivery fees; no person, no status)
+        "core.membership_plan()",
         "core.my_addresses()",
         "core.my_appeals()",
         "core.my_bank_inbox()", // 0103: the payer's own bank inbox, the one place a code is readable
@@ -3189,6 +3195,8 @@ describe("money attacks (security review)", () => {
         "core.my_coupons()",
         "core.my_earnings(integer)",
         "core.my_inventory()",
+        // 0110: the actor's own membership status (read only; the clock decides, no money moves)
+        "core.my_membership()",
         "core.my_order(uuid)",
         // 0058: the buyer's own order destination
         "core.my_order_delivery(uuid)",
@@ -3294,14 +3302,19 @@ describe("money attacks (security review)", () => {
         "core.claim_relief(uuid)",
         // 0034: company registration (quote and pay transaction)
         "core.commit_company_registration(uuid,uuid,text,bytea)",
+        // 0110: Delulu Plus (quote and pay transaction; the journal goes to SINK, never to a seller)
+        "core.commit_membership(uuid,uuid,text,bytea)",
         "core.commit_purchase(uuid,uuid,text,bytea,jsonb)",
         "core.company_quote(text,text,text)",
         "core.create_checkout_session(jsonb,text)",
         "core.create_payment_attempt(uuid,text,uuid)",
         "core.is_published_version(uuid)",
         "core.issue_payment_challenge(uuid)",
+        "core.membership_plan()",
+        "core.membership_quote()",
         "core.my_bank_inbox()",
         "core.my_cart()",
+        "core.my_membership()",
         "core.my_payment_attempt(uuid)",
         "core.my_payments(text,integer)",
         "core.my_wallet()",
@@ -3335,6 +3348,8 @@ describe("money attacks (security review)", () => {
         "core.analytics_rollup_job()",
         // 0048: the jobs endpoint's replay guard
         "core.jobs_accept_request(bytea,timestamp with time zone)",
+        // 0110: the membership notice step (writes notice records and events; benefits stop by the clock)
+        "core.membership_expiry_step(integer)",
         // 0046: the moderation safety net (records overdue reviews; never pauses publication)
         "core.moderation_safety_net()",
         // ninth review (0075): the release of expired phone holds (fingerprints and user ids only)
