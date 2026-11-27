@@ -5,6 +5,8 @@ import {
   applyScreening,
   executeDueAdminActions,
   expiredPhoneHolds,
+  type MembershipExpiryRun,
+  membershipExpiryStep,
   moderationSafetyNet,
   pendingScreenings,
   phoneHoldDone,
@@ -40,6 +42,8 @@ import { env } from "./env";
  *     by core.admin_actions_execute_due (row locks; an action another run holds is skipped; a failed
  *     one is marked FAILED with a code and never retried; a cancelled one never runs). The alert
  *     email to the Super Admin is not built: TODO(email-sender), the database writes the outbox rows.
+ *  7. membership notices (migration 0110): the in-app "ends soon" and "ended" records of Delulu Plus, with
+ *     the outbox rows and the membership_expired event; benefits stop by the clock whether or not this ran.
  * Every step is idempotent, so overlapping or repeated runs are safe. The report holds counts only
  * (no listing text, no ids of people).
  */
@@ -54,6 +58,8 @@ export interface JobsReport {
   safetyNet: SafetyNetResult | null;
   /** Delayed Super Admin actions run, failed or skipped by this run, or null when the step did not run. */
   adminActions: AdminActionsRun | null;
+  /** Membership notices written by this run (migration 0110), or null when the step did not run. */
+  membershipExpiry: MembershipExpiryRun | null;
   ratePurged: number | null;
   idempotencyPurged: number | null;
   terminated: number | null;
@@ -93,6 +99,7 @@ export async function runJobs(options: RunJobsOptions = {}): Promise<JobsReport>
     screening: { processed: 0, outcomes: {}, skipped: 0, failed: 0, paused: false },
     safetyNet: null,
     adminActions: null,
+    membershipExpiry: null,
     ratePurged: null,
     idempotencyPurged: null,
     terminated: null,
@@ -155,6 +162,7 @@ export async function runJobs(options: RunJobsOptions = {}): Promise<JobsReport>
   };
   report.safetyNet = await step("moderation.safety_net", () => moderationSafetyNet(pool));
   report.adminActions = await step("admin_actions.execute", () => executeDueAdminActions(pool));
+  report.membershipExpiry = await step("membership.expiry", () => membershipExpiryStep(pool));
   report.ratePurged = await step("rate.purge", () => purgeRateCounters(pool));
   report.idempotencyPurged = await step("idempotency.purge", () => purgeIdempotencyRecords(pool));
   report.terminated = await step("watchdog", () => terminateStuckMoneySessions(pool));

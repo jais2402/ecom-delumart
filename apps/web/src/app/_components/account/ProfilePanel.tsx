@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, api, describeError } from "../../_lib/api";
 import { refreshSession, useSession } from "../../_lib/session-store";
 import { LoadingBlock } from "../LoadState";
+import { MembershipBadge } from "../membership/MembershipBadge";
 import { PageHeading } from "../PageHeading";
 
 interface Profile {
@@ -113,7 +114,10 @@ export function ProfilePanel() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading>Profile</PageHeading>
+      <div className="flex flex-wrap items-center gap-3">
+        <PageHeading>Profile</PageHeading>
+        <MembershipBadge />
+      </div>
       {signedIn?.account ? (
         <Text size="sm" muted>
           DeluluPay id {signedIn.account.delulupayId}

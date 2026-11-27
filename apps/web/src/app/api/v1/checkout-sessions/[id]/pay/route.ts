@@ -38,6 +38,9 @@ export const POST = route(
         const analytics = { surface: "checkout", authSessionId: session.id } as const;
         trackAfter(request, "purchase", { amount_bucket: amountBucket(receipt.totalPaise) }, analytics);
         if (receipt.creatorUnlocked) trackAfter(request, "creator_unlock", {}, analytics);
+        // the kind of coupon redeemed, never the code (invariant 8)
+        if (receipt.couponScope !== null)
+          trackAfter(request, "coupon_redeemed", { scope: receipt.couponScope }, analytics);
       }
       return { json: receiptView(receipt) };
     } catch (error) {

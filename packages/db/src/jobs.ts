@@ -212,3 +212,28 @@ export async function executeDueAdminActions(pool: Pool, limit = 10): Promise<Ad
   );
   return { executed: Number(r.executed), failed: Number(r.failed), skipped: Number(r.skipped) };
 }
+
+export interface MembershipExpiryRun {
+  /** "Ends soon" notices written by this run. */
+  expiring: number;
+  /** Expiry notices (with the outbox row and the membership_expired event) written by this run. */
+  expired: number;
+  /** Periods a renewal took over (bookkeeping only). */
+  renewed: number;
+}
+
+/**
+ * The membership.expiry step (migration 0110): writes the in-app notice records for memberships ending soon or ended
+ * and the outbox and analytics events of an expiry. Idempotent (each notice is written once). Benefits stop by the
+ * clock at every read, whether or not this ran.
+ */
+export async function membershipExpiryStep(pool: Pool, limit = 200): Promise<MembershipExpiryRun> {
+  const r = await asJobs(pool, (c) =>
+    one<{ expiring: number; expired: number; renewed: number }>(
+      c,
+      "SELECT core.membership_expiry_step($1) AS r",
+      [limit],
+    ),
+  );
+  return { expiring: Number(r.expiring), expired: Number(r.expired), renewed: Number(r.renewed) };
+}

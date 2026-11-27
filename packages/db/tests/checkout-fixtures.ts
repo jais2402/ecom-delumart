@@ -298,12 +298,14 @@ export async function reconcile(pool: pg.Pool): Promise<Record<string, unknown>>
       `SELECT w.id FROM core.warehouse w
         WHERE w.used <> (SELECT count(*) FROM core.inventory_unit u WHERE u.warehouse_id = w.id AND u.state = 'AVAILABLE')`,
     ),
-    // exactly one outcome per successful attempt: its order group, or (0034) its company registration
+    // exactly one outcome per successful attempt: its order group, its company registration (0034) or its
+    // membership (0110)
     succeededWithoutOneOrder: await q(
       `SELECT a.id FROM core.payment_attempt a
         WHERE a.state = 'SUCCEEDED'
           AND (SELECT count(*) FROM core.order_group g WHERE g.payment_attempt_id = a.id)
-            + (SELECT count(*) FROM core.company_registration r WHERE r.payment_attempt_id = a.id) <> 1`,
+            + (SELECT count(*) FROM core.company_registration r WHERE r.payment_attempt_id = a.id)
+            + (SELECT count(*) FROM core.membership m WHERE m.payment_attempt_id = a.id) <> 1`,
     ),
   };
 }

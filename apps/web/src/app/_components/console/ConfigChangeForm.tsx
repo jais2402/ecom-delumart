@@ -29,7 +29,7 @@ export function ConfigChangeForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const unit = spec.kind === "paise" ? "whole rupees" : "whole percent";
+  const unit = spec.kind === "paise" ? "whole rupees" : spec.kind === "days" ? "whole days" : "whole percent";
   const stored = inputToStoredValue(spec, value.trim());
   const reasonLength = [...reason.trim()].length;
   const valueProblem =
@@ -113,5 +113,5 @@ export function ConfigChangeForm({
 
 function valueRange(spec: ConfigKeySpec, end: "min" | "max"): string {
   const bound = end === "min" ? spec.min : spec.max;
-  return spec.kind === "paise" ? valueText(spec, bound.toString()) : `${bound}%`;
+  return spec.kind === "percent" ? `${bound}%` : valueText(spec, bound.toString());
 }

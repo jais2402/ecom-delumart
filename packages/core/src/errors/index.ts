@@ -102,6 +102,9 @@ export const ERROR_CODES = [
   "CHALLENGE_FAILED",
   "CHALLENGE_EXPIRED",
   "BANK_UNAVAILABLE",
+  // Delulu Plus (PRD R5.5, R10; migration 0110): the player already has a running membership and its
+  // renewal is not open (or already waiting)
+  "MEMBERSHIP_ACTIVE",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

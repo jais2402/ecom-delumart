@@ -44,6 +44,12 @@ describe("analytics event names", () => {
         "payment_challenge_issued",
         "payment_challenge_passed",
         "payment_challenge_failed",
+        // Delulu Plus and coupons (migration 0110): server events; the coupon ones carry a `scope` prop only
+        "membership_purchased",
+        "membership_expired",
+        "coupon_applied",
+        "coupon_rejected",
+        "coupon_redeemed",
       ].sort(),
     );
   });

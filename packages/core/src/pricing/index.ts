@@ -272,6 +272,13 @@ export function price(q: Quote): Priced {
       eligible.forEach(({ l }, k) => {
         l.platformDisc = dp[k] ?? 0n;
       });
+      // A platform coupon that gives nothing is refused, not redeemed: it would burn the player's one redemption
+      // for no discount (every eligible line already at the ₹100 floor).
+      if (dp.every((d) => d === 0n)) {
+        throw new DomainError("COUPON_NOT_APPLICABLE", "coupon gives no discount on this cart", {
+          reason: "NO_DISCOUNT",
+        });
+      }
     }
   }
 

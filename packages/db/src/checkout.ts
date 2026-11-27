@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import {
   type Coupon,
+  type CouponDiscount,
   DEFAULT_PRICING_CONFIG,
   DomainError,
   type ErrorCode,
@@ -66,6 +67,8 @@ export interface CheckoutSessionResult {
   configVersion: number;
   totalPaise: bigint;
   sellers: SellerQuote[];
+  /** The kind of coupon the quote carries, or null. The analytics scope comes from here, never from an amount. */
+  couponScope: "MERCHANT" | "PLATFORM" | null;
 }
 
 export interface CreatePaymentAttemptInput {
@@ -102,6 +105,8 @@ export interface PayReceipt {
   totalPaise: bigint;
   balanceAfterPaise: bigint;
   creatorUnlocked: boolean;
+  /** The kind of coupon the order redeemed, or null (the analytics event carries it; never the code). */
+  couponScope: "MERCHANT" | "PLATFORM" | null;
   /** Set on a replay when the order has since been reversed (its seller orders REVERSED). */
   reversed: boolean;
 }
@@ -181,7 +186,10 @@ export interface CouponTerms {
   /** Set by core.resolve_cart (the coupon's id and normalised code); not read by pricing. */
   id?: string;
   code?: string;
-  companyId: string;
+  /** MERCHANT (seller-funded, one company's lines) or PLATFORM (funded from MINT, every line); migration 0111. */
+  scope?: "MERCHANT" | "PLATFORM";
+  /** The selling company of a merchant coupon; null for a platform coupon. */
+  companyId: string | null;
   kind: "PERCENT" | "FLAT";
   value: string;
   minSpendPaise: string;
@@ -190,15 +198,14 @@ export interface CouponTerms {
 function couponOf(c: CouponTerms | null): Coupon | undefined {
   if (!c) return undefined;
   const minSpend = BigInt(c.minSpendPaise);
-  return {
-    scope: "MERCHANT",
-    companyId: c.companyId,
-    discount:
-      c.kind === "PERCENT"
-        ? { kind: "PERCENT", percent: Number(c.value) }
-        : { kind: "FLAT", amountPaise: BigInt(c.value) },
-    ...(minSpend > 0n ? { minSpendPaise: minSpend } : {}),
-  };
+  const discount: CouponDiscount =
+    c.kind === "PERCENT"
+      ? { kind: "PERCENT", percent: Number(c.value) }
+      : { kind: "FLAT", amountPaise: BigInt(c.value) };
+  const rest = minSpend > 0n ? { minSpendPaise: minSpend } : {};
+  if (c.scope === "PLATFORM") return { scope: "PLATFORM", discount, ...rest };
+  if (c.companyId === null) throw new DomainError("COUPON_INVALID", "a merchant coupon belongs to a company");
+  return { scope: "MERCHANT", companyId: c.companyId, discount, ...rest };
 }
 
 function priceLines(
@@ -308,7 +315,13 @@ interface StoredSeller {
 interface StoredSession {
   sessionId: string;
   expiresAt: string;
-  quote: { configVersion: number; totalPaise: string; sellers: StoredSeller[] };
+  quote: {
+    configVersion: number;
+    totalPaise: string;
+    sellers: StoredSeller[];
+    /** The coupon's terms as resolved at quote time (core.checkout_inputs); null when no code was applied. */
+    coupon?: { scope?: string } | null;
+  };
 }
 
 /** What core.resolve_cart returns for a cart (migration 0018): everything price() needs. */
@@ -326,6 +339,12 @@ function sessionResult(s: StoredSession): CheckoutSessionResult {
     expiresAt: new Date(s.expiresAt),
     configVersion: s.quote.configVersion,
     totalPaise: BigInt(s.quote.totalPaise),
+    couponScope:
+      s.quote.coupon?.scope === "PLATFORM"
+        ? "PLATFORM"
+        : s.quote.coupon?.scope === "MERCHANT"
+          ? "MERCHANT"
+          : null,
     sellers: s.quote.sellers.map((x) => ({
       sellerId: x.sellerId,
       speed: x.speed,
@@ -463,6 +482,7 @@ interface StoredReceipt {
   totalPaise: string;
   balanceAfterPaise: string;
   creatorUnlocked: boolean;
+  couponScope?: "MERCHANT" | "PLATFORM" | null;
 }
 
 type PayOutcome =
@@ -481,6 +501,7 @@ function receiptOf(r: StoredReceipt, reversed: boolean): PayReceipt {
     totalPaise: BigInt(r.totalPaise),
     balanceAfterPaise: BigInt(r.balanceAfterPaise),
     creatorUnlocked: r.creatorUnlocked,
+    couponScope: r.couponScope ?? null,
     reversed,
   };
 }
@@ -537,7 +558,7 @@ async function priceForPay(c: PoolClient, sessionId: string): Promise<unknown> {
   if (couponId !== undefined) {
     if (!isUuid(couponId)) return null;
     const { rows } = await c.query<CouponTerms>(
-      `SELECT company_id AS "companyId", kind, value::text AS value, min_spend_paise::text AS "minSpendPaise"
+      `SELECT scope, company_id AS "companyId", kind, value::text AS value, min_spend_paise::text AS "minSpendPaise"
          FROM core.coupon WHERE id = $1`,
       [couponId],
     );

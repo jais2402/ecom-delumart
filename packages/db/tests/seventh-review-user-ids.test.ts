@@ -99,10 +99,16 @@ describe("seventh security review: no application role reads another person's us
           "INSERT INTO private.address (id, user_id, kind, label, locality_id) VALUES ($1, $2, 'FICTIONAL', 'HOME', 1)",
           [uuidv7(), u.userId],
         );
+        const membership = uuidv7();
         await x.query(
           `INSERT INTO core.membership (id, user_id, starts_at, ends_at, journal_id)
            VALUES ($1, $2, now(), now() + interval '30 days', $3)`,
-          [uuidv7(), u.userId, uuidv7()],
+          [membership, u.userId, uuidv7()],
+        );
+        // 0110: the in-app membership notices carry the user's id
+        await x.query(
+          "INSERT INTO core.membership_notice (id, membership_id, user_id, kind) VALUES ($1, $2, $3, 'EXPIRING')",
+          [uuidv7(), membership, u.userId],
         );
         await x.query(
           "INSERT INTO analytics.experiment_exposure (experiment_id, subject_id, variant) VALUES ($1, $2, 'A')",

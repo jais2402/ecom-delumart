@@ -121,6 +121,15 @@ export const SERVER_CONFIG = {
      * earnings.
      */
     studioReadActor: { scope: "studio.read.actor", by: "actor", limit: 30, windowSeconds: 60 },
+    /** Delulu Plus quotes and purchases per account (migration 0110; the payment attempt has its own limits). */
+    membershipActor: { scope: "membership.write.actor", by: "actor", limit: 10, windowSeconds: 60 },
+    /** The public Delulu Plus plan (price, period, delivery fees) per client address. */
+    membershipPlanAddress: {
+      scope: "membership.plan.address",
+      by: "address",
+      limit: 120,
+      windowSeconds: 60,
+    },
     /** Super Admin moderation calls per account. */
     adminActor: { scope: "admin.write.actor", by: "actor", limit: 60, windowSeconds: 60 },
     /**

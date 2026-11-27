@@ -6,6 +6,7 @@ import { parsePaise } from "../../_lib/money";
 import { formatWhen } from "../../_lib/orders";
 import { useApiGet } from "../../_lib/use-api";
 import { ErrorBlock, LoadingBlock } from "../LoadState";
+import { MembershipBadge } from "../membership/MembershipBadge";
 import { PageHeading } from "../PageHeading";
 import { OrderRow } from "./OrderRow";
 import { ReliefSection } from "./ReliefSection";
@@ -17,7 +18,10 @@ export function OverviewPanel() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading>Your account</PageHeading>
+      <div className="flex flex-wrap items-center gap-3">
+        <PageHeading>Your account</PageHeading>
+        <MembershipBadge />
+      </div>
 
       {wallet.status === "loading" ? <LoadingBlock rows={2} label="Loading your balance" /> : null}
       {wallet.status === "error" ? <ErrorBlock message={wallet.message} onRetry={wallet.reload} /> : null}

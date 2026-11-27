@@ -223,7 +223,7 @@ describe("ledger gaps: journal types by role, wallet sync at commit, MINT in PUR
     });
   });
 
-  describe("A3: MINT is never debited in a PURCHASE journal (no platform coupons yet)", () => {
+  describe("A3: MINT is never debited in a PURCHASE journal unless a platform coupon redemption backs it (0111)", () => {
     it("a PURCHASE journal debiting MINT is rejected at commit, even when balanced and synced", async () => {
       const mint = (c: pg.PoolClient) =>
         journal(

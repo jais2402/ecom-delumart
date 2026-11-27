@@ -215,7 +215,14 @@ describe("Super Admin delayed actions and configuration versions (migration 0090
         "config.set ",
       ])
         expect(await call(kind, { key: "fee_percent", value: "6" }), kind).toBe("ADMIN_ACTION_UNKNOWN");
-      expect([...ADMIN_ACTION_KINDS]).toEqual(["config.set", "payment_method.set"]);
+      // 0111 added the three platform campaign kinds; nothing else is on the list
+      expect([...ADMIN_ACTION_KINDS]).toEqual([
+        "config.set",
+        "payment_method.set",
+        "promo_campaign.create",
+        "promo_campaign.pause",
+        "promo_campaign.end",
+      ]);
     });
 
     it("R7: a key outside the allow-list or a value outside its bounds is refused when proposed (checkout cannot be broken)", async () => {

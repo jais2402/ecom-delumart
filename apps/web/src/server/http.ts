@@ -111,6 +111,8 @@ const STATUS: Record<ErrorCode, number> = {
   FREE_DELIVERY_UNFUNDED: 422,
   ADMIN_ACTION_UNKNOWN: 422,
   ADMIN_ACTION_LIMIT: 409,
+  // Delulu Plus (migration 0110): a running membership, its renewal not yet open
+  MEMBERSHIP_ACTIVE: 409,
   CONFIG_KEY_UNKNOWN: 422,
   CONFIG_VALUE_INVALID: 422,
   RATE_LIMITED: 429,

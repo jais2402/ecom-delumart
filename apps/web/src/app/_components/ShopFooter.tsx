@@ -9,6 +9,7 @@ const GROUPS: readonly FooterGroup[] = [
       { label: "All products", href: "/search" },
       { label: "Deals", href: "/deals" },
       { label: "Your cart", href: "/cart" },
+      { label: "Delulu Plus", href: "/membership" },
     ],
   },
   {

@@ -4,10 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as adminActionCancel from "../src/app/api/v1/admin/actions/[id]/cancel/route";
 import * as adminActions from "../src/app/api/v1/admin/actions/route";
 import * as adminConfig from "../src/app/api/v1/admin/config/route";
+import * as adminPromotionChange from "../src/app/api/v1/admin/promotions/[id]/change/route";
+import * as adminPromotions from "../src/app/api/v1/admin/promotions/route";
 import * as adminReviewHide from "../src/app/api/v1/admin/reviews/[id]/hide/route";
 import * as adminReviewRestore from "../src/app/api/v1/admin/reviews/[id]/restore/route";
 import * as adminReviews from "../src/app/api/v1/admin/reviews/route";
 import * as myReview from "../src/app/api/v1/me/reviews/[productId]/route";
+import * as membershipQuote from "../src/app/api/v1/memberships/quote/route";
+import * as memberships from "../src/app/api/v1/memberships/route";
 import * as productReview from "../src/app/api/v1/products/[id]/review/route";
 import type { RouteHandler } from "../src/server/http";
 import { serverSecrets, startTestApp, type TestApp } from "./helpers/app";
@@ -221,6 +225,60 @@ const PRIVATE: PrivateRoute[] = [
     method: "POST",
     path: `/api/v1/admin/reviews/${ID}/restore`,
     options: () => ({ params: { id: ID }, body: { reason: "Test reason" } }),
+  },
+  // Delulu Plus (migration 0110) and platform campaigns (migration 0111)
+  {
+    name: "membership status",
+    handler: memberships.GET,
+    method: "GET",
+    path: "/api/v1/memberships",
+    options: () => ({}),
+  },
+  {
+    name: "membership quote",
+    handler: membershipQuote.POST,
+    method: "POST",
+    path: "/api/v1/memberships/quote",
+    options: () => ({}),
+  },
+  {
+    name: "membership buy",
+    handler: memberships.POST,
+    method: "POST",
+    path: "/api/v1/memberships",
+    options: () => ({ body: { sessionId: ID, attemptId: ID }, idempotencyKey: true }),
+  },
+  {
+    name: "admin promotions",
+    handler: adminPromotions.GET,
+    method: "GET",
+    path: "/api/v1/admin/promotions",
+    options: () => ({}),
+  },
+  {
+    name: "admin promotion propose",
+    handler: adminPromotions.POST,
+    method: "POST",
+    path: "/api/v1/admin/promotions",
+    options: () => ({
+      body: {
+        name: "Winter Sale",
+        kind: "FLAT",
+        value: "50000",
+        budgetPaise: "100000000",
+        startsAt: "2030-01-01T00:00:00Z",
+        endsAt: "2030-01-10T00:00:00Z",
+        isPublic: false,
+        reason: "Test reason",
+      },
+    }),
+  },
+  {
+    name: "admin promotion change",
+    handler: adminPromotionChange.POST,
+    method: "POST",
+    path: `/api/v1/admin/promotions/${ID}/change`,
+    options: () => ({ params: { id: ID }, body: { kind: "pause", reason: "Test reason" } }),
   },
   // the Super Admin's delayed actions and configuration (migration 0090, decisions.md #16)
   {
