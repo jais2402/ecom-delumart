@@ -4,6 +4,8 @@ import {
   type ConfigKeySpec,
   configKeySpec,
   describeConfigValue,
+  formatInrExact,
+  type Paise,
   validateConfigValue,
 } from "@delulu/core";
 import { ApiError } from "./api";
@@ -20,6 +22,8 @@ export interface AdminActionItem {
   kind: string;
   key: string | null;
   value: string | null;
+  /** A campaign action's terms (money as decimal strings), or a payment method change's new settings. */
+  details?: Record<string, unknown>;
   reason: string | null;
   state: AdminActionState;
   proposedAt: string;
@@ -43,7 +47,7 @@ export interface AdminActionsResponse {
 
 export interface ConfigKeyItem {
   key: string;
-  kind: "percent" | "paise";
+  kind: "percent" | "paise" | "days";
   min: string;
   max: string;
   default: string;
@@ -69,8 +73,23 @@ export interface AnnouncementItem {
 
 export const ALLOWED_KEYS: readonly ConfigKeySpec[] = CONFIG_KEYS;
 
-/** "Set Marketplace fee to 7%": what the action will do, in words. */
-export function actionSentence(a: Pick<AdminActionItem, "kind" | "key" | "value">): string {
+const money = (v: unknown): string =>
+  typeof v === "string" && /^[0-9]{1,18}$/.test(v) ? formatInrExact(BigInt(v) as Paise) : "an amount";
+
+/**
+ * "Set Marketplace fee to 7%", "Create campaign Winter Sale: ₹10,00,000 off, budget ₹1,00,00,000": what the action
+ * will do, in words. A campaign's name is the name the Super Admin typed; no code is ever shown here.
+ */
+export function actionSentence(a: Pick<AdminActionItem, "kind" | "key" | "value" | "details">): string {
+  if (a.kind === "promo_campaign.create") {
+    const d = a.details ?? {};
+    const off = d.kind === "PERCENT" ? `${String(d.value)}% off` : `${money(d.value)} off`;
+    return `Create campaign ${String(d.name ?? "")}: ${off}, budget ${money(d.budgetPaise)}`;
+  }
+  if (a.kind === "promo_campaign.pause" || a.kind === "promo_campaign.end") {
+    const name = typeof a.details?.campaignName === "string" ? a.details.campaignName : "a campaign";
+    return `${a.kind === "promo_campaign.pause" ? "Pause" : "End"} campaign ${name}`;
+  }
   if (a.kind !== "config.set" || a.key === null || a.value === null) return "Unknown action";
   const spec = configKeySpec(a.key);
   if (spec === undefined || !/^[0-9]{1,18}$/.test(a.value)) return "Unknown action";

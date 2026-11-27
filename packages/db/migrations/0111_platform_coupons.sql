@@ -405,8 +405,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
                                                               'configVersion', a.outcome -> 'configVersion',
                                                               'campaignId', a.outcome -> 'campaignId')) END,
     'canCancel', a.state = 'QUEUED')
-    || CASE WHEN a.action IN ('payment_method.set', 'promo_campaign.create', 'promo_campaign.pause', 'promo_campaign.end')
-            THEN jsonb_build_object('details', a.payload - 'key') ELSE '{}'::jsonb END
+    || CASE WHEN a.action IN ('payment_method.set', 'promo_campaign.create')
+            THEN jsonb_build_object('details', a.payload - 'key')
+            WHEN a.action IN ('promo_campaign.pause', 'promo_campaign.end')
+            THEN jsonb_build_object('details', (a.payload - 'key') || jsonb_build_object(
+                   'campaignName', (SELECT pc.name FROM core.promo_campaign pc WHERE pc.id = (a.payload ->> 'campaignId')::uuid)))
+            ELSE '{}'::jsonb END
 $$;
 
 -- ---------------------------------------------------------------- propose (0105) with the campaign kinds

@@ -26,6 +26,8 @@ export function ConsoleFrame({ current, children }: { current: string; children:
             { label: "Reports", href: "/console/reports" },
             { label: "Reviews", href: "/console/reviews" },
             { label: "Pending actions", href: "/console/actions" },
+            { label: "Promotions", href: "/console/promotions" },
+            { label: "Delulu Plus", href: "/console/membership" },
             { label: "Configuration", href: "/console/configuration" },
             { label: "Analytics", href: "/console/analytics" },
             { label: "Usage by place", href: "/console/analytics/places" },

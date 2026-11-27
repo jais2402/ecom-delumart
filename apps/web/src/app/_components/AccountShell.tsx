@@ -13,6 +13,7 @@ const ITEMS = [
   { label: "Overview", href: "/account" },
   { label: "Orders", href: "/account/orders" },
   { label: "Wallet", href: "/account/wallet" },
+  { label: "Delulu Plus", href: "/account/membership" },
   { label: "Payments", href: "/account/payments" },
   { label: "Bank inbox", href: "/account/bank-inbox" },
   { label: "Cards", href: "/account/cards" },
