@@ -2545,6 +2545,11 @@ describe("money attacks (security review)", () => {
       // ratings and reviews (0078): written only by the owner-run review commands
       "core.product_review",
       "core.product_review_version",
+      // Delulu Plus (0110): the membership record and its notices are written only by the purchase command and the
+      // jobs step; platform campaigns (0111) only by the delayed queue's executor and pay
+      "core.membership",
+      "core.membership_notice",
+      "core.promo_campaign",
     ];
     const COUNTERS: [string, string][] = [
       ["core.product", "available_units"],
@@ -3146,6 +3151,8 @@ describe("money attacks (security review)", () => {
         "core.admin_moderation_queue(uuid,integer)",
         // 0100: the console's payment method configuration (Super Admin only; no money moves)
         "core.admin_payment_methods()",
+        // 0111: the console's platform campaigns and budgets (Super Admin only; no money moves)
+        "core.admin_promotions()",
         "core.admin_report_resolve(uuid,text,text)",
         "core.admin_reports(uuid,integer)",
         // 0078: Super Admin review moderation (each refuses anyone but the Super Admin; no money moves)
@@ -3357,6 +3364,8 @@ describe("money attacks (security review)", () => {
         "core.phone_holds_expired(integer)",
         "core.purge_idempotency_records()",
         "core.rate_purge(interval)", // fifth review (0031): expired rate counter windows
+        // 0111: the supply identity (totals only; the daily reconciliation job's read)
+        "core.reconciliation_identity()",
         // 0036: the screening job reads the queue and applies its verdicts
         "core.screening_apply(uuid,uuid,text,jsonb)",
         "core.screening_pending(integer)",

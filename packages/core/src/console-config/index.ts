@@ -41,7 +41,14 @@ export const ADMIN_ACTION_RULES = {
 } as const;
 
 /** Allow-listed action kinds. Anything else is refused when proposed and again when due. */
-export const ADMIN_ACTION_KINDS = ["config.set", "payment_method.set"] as const;
+export const ADMIN_ACTION_KINDS = [
+  "config.set",
+  "payment_method.set",
+  // platform campaigns (migration 0111, PRD R6.4): created, paused and ended only through the queue
+  "promo_campaign.create",
+  "promo_campaign.pause",
+  "promo_campaign.end",
+] as const;
 export type AdminActionKind = (typeof ADMIN_ACTION_KINDS)[number];
 
 export const ADMIN_ACTION_STATES = ["QUEUED", "CANCELLED", "EXECUTED", "FAILED"] as const;

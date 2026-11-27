@@ -38,8 +38,15 @@ describe("US-60: the delayed-action rules (R16.6)", () => {
     expect(ADMIN_ACTION_RULES.delayMaxSeconds).toBe(604_800);
   });
 
-  it("only known kinds exist; a platform coupon, minting or reversal is not one yet", () => {
-    expect([...ADMIN_ACTION_KINDS]).toEqual(["config.set", "payment_method.set"]);
+  it("only known kinds exist; free-form minting, a reversal or a research export is not one yet", () => {
+    expect([...ADMIN_ACTION_KINDS]).toEqual([
+      "config.set",
+      "payment_method.set",
+      // platform campaigns (migration 0111): created, paused and ended only through the queue
+      "promo_campaign.create",
+      "promo_campaign.pause",
+      "promo_campaign.end",
+    ]);
   });
 
   it("stable error codes for the queue exist", () => {

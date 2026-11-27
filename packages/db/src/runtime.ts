@@ -311,6 +311,14 @@ export {
   updateProfile,
 } from "./profile";
 export {
+  adminPromotions,
+  type CampaignView,
+  campaignContextOf,
+  type PromotionsOverview,
+  proposeCampaign,
+  proposeCampaignStatus,
+} from "./promotions";
+export {
   MINT_ACCOUNT_ID,
   type ProvisionInput,
   type ProvisionResult,
