@@ -1,6 +1,6 @@
 "use client";
 
-import { looksLikeRealPaymentData, parseDeluluPayId } from "@delulu/core";
+import { formatInrExact, looksLikeRealPaymentData, parseDeluluPayId } from "@delulu/core";
 import {
   Alert,
   BankChallenge,
@@ -486,7 +486,7 @@ export function MembershipPurchase({
             className="self-stretch sm:self-start"
             disabled={short}
           >
-            Pay <Price amountPaise={price} display="exact" /> and {renewing ? "renew" : "get Delulu Plus"}
+            Pay {formatInrExact(price)} and {renewing ? "renew" : "get Delulu Plus"}
           </Button>
         </form>
       ) : null}

@@ -141,7 +141,7 @@ describe("R5.5: the membership status sentence", () => {
     opensAt: null,
     pricePaise: "20000000",
     periodDays: 30,
-    notices: [],
+    notices: [] as { kind: "EXPIRING" | "EXPIRED"; at: string }[],
     serverNow: "2026-12-01T00:00:00Z",
   } as const;
   it("says where the membership stands in one sentence", () => {

@@ -23,6 +23,9 @@ const pages = [
   { path: '/account/reports', signedIn: true },
   { path: '/account/blocks', signedIn: true },
   { path: '/account/addresses', signedIn: true },
+  { path: '/membership', label: '/membership (signed out)' },
+  { path: '/membership', signedIn: true, label: '/membership (signed in)' },
+  { path: '/account/membership', signedIn: true },
   // DeluluPay (PRD R4): the Payments list and the bank inbox with rows (see makePayments), and the two
   // bank steps of checkout (net banking with a code in the inbox, an approval request in it)
   { path: '/account/payments', signedIn: true, payments: true },
@@ -49,6 +52,9 @@ const pages = [
   { path: '/console/reviews', as: 'admin', operator: true },
   { path: '/console/actions', as: 'admin', operator: true },
   { path: '/console/configuration', as: 'admin', operator: true },
+  // Delulu Plus (migration 0110) and platform campaigns (migration 0111)
+  { path: '/console/promotions', as: 'admin', operator: true },
+  { path: '/console/membership', as: 'admin', operator: true },
   // analytics screens: the admin API is answered by fixtures (no Super Admin needed, see mockAnalytics)
   { path: '/console/analytics', as: 'mocked', operator: true },
   { path: '/console/analytics/places', as: 'mocked', operator: true },
@@ -62,6 +68,8 @@ const pages = [
   { path: '/console/moderation', label: '/console/moderation (not available)' },
   { path: '/console/actions', label: '/console/actions (not available)' },
   { path: '/console/configuration', label: '/console/configuration (not available)' },
+  { path: '/console/promotions', label: '/console/promotions (not available)' },
+  { path: '/console/membership', label: '/console/membership (not available)' },
 ];
 const sizes = [[1280, 900], [360, 800]];
 const schemes = ['light', 'dark'];
@@ -303,7 +311,8 @@ async function toBankStep(page, method) {
   if (method === 'netBanking') {
     await page.getByRole('form', { name: 'Delulu Bank SecureCheck' }).waitFor();
     await page.getByRole('button', { name: 'Send me a code' }).click();
-    await page.getByTestId('inbox-code').waitFor();
+    // an earlier payment of the audit may still have its own open code in the inbox: wait for any
+    await page.getByTestId('inbox-code').first().waitFor();
   } else {
     await page.getByRole('heading', { level: 2, name: 'Delulu Bank approval request' }).waitFor();
     await page.getByRole('button', { name: 'Approve' }).waitFor();
