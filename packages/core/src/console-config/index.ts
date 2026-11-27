@@ -150,6 +150,18 @@ export const CONFIG_KEYS: readonly ConfigKeySpec[] = [
     label: "Delulu Plus period",
     help: "How long one membership lasts, in whole days (1 to 365).",
   },
+  // Platform campaigns (migration 0112, decision 19): the most that running and waiting campaigns may be allowed to
+  // give away in all, so no run of proposals can open an unbounded faucet.
+  {
+    key: "promo_open_budget_max_paise",
+    path: ["promo_open_budget_max_paise"],
+    kind: "paise",
+    min: 10_000n,
+    max: 10_000_000_000_000n,
+    default: 10_000_000_000n,
+    label: "Campaign budget ceiling",
+    help: "The most that running and waiting platform campaigns may give away in all, in paise (₹100 to ₹10,000 crore).",
+  },
 ];
 
 const BY_KEY: ReadonlyMap<string, ConfigKeySpec> = new Map(CONFIG_KEYS.map((k) => [k.key, k]));

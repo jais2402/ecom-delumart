@@ -5,6 +5,7 @@ import {
   type CampaignProposalInput,
   campaignRemaining,
   canFundDiscount,
+  fitsOpenBudgetCeiling,
   PROMO_RULES,
   validateCampaignProposal,
 } from "./index";
@@ -158,6 +159,35 @@ describe("US-42: a campaign budget is never exceeded", () => {
           }
           // and what was refused could not have fitted
           expect(campaignRemaining(budget, spent) >= 0n).toBe(true);
+        },
+      ),
+    );
+  });
+});
+
+describe("US-42: the faucet ceiling on running and waiting campaign budgets (decision 19)", () => {
+  it("the default ceiling is ₹10 crore", () => {
+    expect(PROMO_RULES.openBudgetCeilingPaise).toBe(10_000_000_000n);
+  });
+
+  it("a campaign fits only while running plus waiting budgets plus its own stay within the ceiling", () => {
+    expect(fitsOpenBudgetCeiling([6n, 3n], 1n, 10n)).toBe(true);
+    expect(fitsOpenBudgetCeiling([6n, 3n], 2n, 10n)).toBe(false);
+    expect(fitsOpenBudgetCeiling([], 10n, 10n)).toBe(true);
+    expect(fitsOpenBudgetCeiling([], 11n, 10n)).toBe(false);
+  });
+
+  it("property: accepting campaigns one at a time, in any order, never takes the open total past the ceiling", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.bigInt({ min: 1n, max: 10n ** 11n }), { minLength: 1, maxLength: 30 }),
+        fc.bigInt({ min: 1n, max: 10n ** 12n }),
+        (budgets, ceiling) => {
+          const open: bigint[] = [];
+          for (const b of budgets) {
+            if (fitsOpenBudgetCeiling(open, b, ceiling)) open.push(b);
+            expect(open.reduce((a, x) => a + x, 0n) <= ceiling).toBe(true);
+          }
         },
       ),
     );

@@ -67,6 +67,8 @@ export interface CheckoutSessionResult {
   configVersion: number;
   totalPaise: bigint;
   sellers: SellerQuote[];
+  /** The kind of coupon the quote carries, or null. The analytics scope comes from here, never from an amount. */
+  couponScope: "MERCHANT" | "PLATFORM" | null;
 }
 
 export interface CreatePaymentAttemptInput {
@@ -313,7 +315,13 @@ interface StoredSeller {
 interface StoredSession {
   sessionId: string;
   expiresAt: string;
-  quote: { configVersion: number; totalPaise: string; sellers: StoredSeller[] };
+  quote: {
+    configVersion: number;
+    totalPaise: string;
+    sellers: StoredSeller[];
+    /** The coupon's terms as resolved at quote time (core.checkout_inputs); null when no code was applied. */
+    coupon?: { scope?: string } | null;
+  };
 }
 
 /** What core.resolve_cart returns for a cart (migration 0018): everything price() needs. */
@@ -331,6 +339,12 @@ function sessionResult(s: StoredSession): CheckoutSessionResult {
     expiresAt: new Date(s.expiresAt),
     configVersion: s.quote.configVersion,
     totalPaise: BigInt(s.quote.totalPaise),
+    couponScope:
+      s.quote.coupon?.scope === "PLATFORM"
+        ? "PLATFORM"
+        : s.quote.coupon?.scope === "MERCHANT"
+          ? "MERCHANT"
+          : null,
     sellers: s.quote.sellers.map((x) => ({
       sellerId: x.sellerId,
       speed: x.speed,

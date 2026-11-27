@@ -8,7 +8,8 @@
  * platform coupons) equals what sits in wallets plus what went to SINK (marketplace fees, delivery fees, seed
  * proceeds, memberships, company registrations). Three more terms must agree: purchase SINK = fees + delivery + seed
  * proceeds, and MINT in purchases = the orders' platform discounts = the platform redemptions = what the campaigns
- * record as spent. A membership and a delivery fee are SINK, never sales; a platform coupon is the only MINT inside a
+ * record as spent. Two more: SINK from memberships = the prices on the membership records, and MINT of starting and
+ * relief grants = the grant records. A membership and a delivery fee are SINK, never sales; a platform coupon is the only MINT inside a
  * purchase.
  */
 import { DomainError } from "../errors/index";
@@ -26,6 +27,11 @@ export interface SupplyTerms {
   platformDiscountOrdersPaise: bigint;
   platformDiscountRedemptionsPaise: bigint;
   campaignSpentPaise: bigint;
+  /** The sum of the membership records' prices (core.membership.price_paise). */
+  membershipPricesPaise: bigint;
+  /** The sums of the STARTER and RELIEF grant records (ledger.grant_record). */
+  starterGrantsPaise: bigint;
+  reliefGrantsPaise: bigint;
 }
 
 export interface SupplyCheck {
@@ -35,6 +41,10 @@ export interface SupplyCheck {
   purchaseSinkExplained: boolean;
   /** MINT in purchases = orders' platform discounts = platform redemptions = campaigns' spent. */
   platformMintExplained: boolean;
+  /** SINK from MEMBERSHIP journals = the prices recorded on the membership rows. */
+  membershipExplained: boolean;
+  /** MINT of STARTER_GRANT and RELIEF_GRANT journals = the sums of the grant records. */
+  grantsExplained: boolean;
   /** Minted less (wallets + sunk): zero when conserved. */
   unexplainedPaise: bigint;
   ok: boolean;
@@ -56,12 +66,18 @@ export function checkSupplyIdentity(t: SupplyTerms): SupplyCheck {
     t.platformMintPaise === t.platformDiscountOrdersPaise &&
     t.platformDiscountOrdersPaise === t.platformDiscountRedemptionsPaise &&
     t.platformDiscountRedemptionsPaise === t.campaignSpentPaise;
+  const membershipExplained = (t.sunkByEvent.MEMBERSHIP ?? 0n) === t.membershipPricesPaise;
+  const grantsExplained =
+    (t.mintedByEvent.STARTER_GRANT ?? 0n) === t.starterGrantsPaise &&
+    (t.mintedByEvent.RELIEF_GRANT ?? 0n) === t.reliefGrantsPaise;
   return {
     conserved,
     purchaseSinkExplained,
     platformMintExplained,
+    membershipExplained,
+    grantsExplained,
     unexplainedPaise: t.mintedPaise - (t.walletsPaise + t.sunkPaise),
-    ok: conserved && purchaseSinkExplained && platformMintExplained,
+    ok: conserved && purchaseSinkExplained && platformMintExplained && membershipExplained && grantsExplained,
   };
 }
 
@@ -97,5 +113,8 @@ export function parseSupplyTerms(raw: Record<string, unknown>): SupplyTerms {
     platformDiscountOrdersPaise: w("platformDiscountOrdersPaise"),
     platformDiscountRedemptionsPaise: w("platformDiscountRedemptionsPaise"),
     campaignSpentPaise: w("campaignSpentPaise"),
+    membershipPricesPaise: w("membershipPricesPaise"),
+    starterGrantsPaise: w("starterGrantsPaise"),
+    reliefGrantsPaise: w("reliefGrantsPaise"),
   };
 }

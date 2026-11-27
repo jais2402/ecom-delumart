@@ -80,6 +80,8 @@ describe("R7 Economy: the configuration allow-list", () => {
       // Delulu Plus (migration 0110): the price and the period, changeable only through the queue
       "membership_price_paise",
       "membership_period_days",
+      // the faucet ceiling on running and waiting campaign budgets (migration 0112)
+      "promo_open_budget_max_paise",
     ]);
   });
 

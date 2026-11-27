@@ -27,6 +27,11 @@ export const PROMO_RULES = {
   /** A budget is from ₹100 up to this (one starting grant, ₹100 crore, unless configured otherwise). */
   budgetMinPaise: 10_000n as Paise,
   budgetMaxPaise: 100_000_000_000n as Paise,
+  /**
+   * The ceiling on the SUM of the budgets of running and waiting-to-be-created campaigns (the faucet ceiling, ₹10
+   * crore by default; the configuration key `promo_open_budget_max_paise`, changed only through the delayed queue).
+   */
+  openBudgetCeilingPaise: 10_000_000_000n as Paise,
   nameMin: 3,
   nameMax: 60,
   /** The largest minimum spend a campaign may ask (the largest item price). */
@@ -213,4 +218,9 @@ export function campaignRemaining(budget: Paise, spent: Paise): Paise {
 /** Whether a discount fits in what is left: spent + discount stays within the budget. */
 export function canFundDiscount(budget: Paise, spent: Paise, discount: Paise): boolean {
   return discount >= 0n && spent + discount <= budget;
+}
+
+/** Whether a campaign of this budget fits under the ceiling beside the budgets of those already running or waiting. */
+export function fitsOpenBudgetCeiling(open: readonly Paise[], proposed: Paise, ceiling: Paise): boolean {
+  return open.reduce((a, b) => a + b, 0n) + proposed <= ceiling;
 }

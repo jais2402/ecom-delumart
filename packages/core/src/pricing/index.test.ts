@@ -196,6 +196,45 @@ describe("pricing rules", () => {
     expect(priced.buyerTotal).toBe(MIN_PRICE_PAISE);
   });
 
+  it("US-42: a platform coupon that would give no discount at all (every line at the ₹100 floor) is COUPON_NOT_APPLICABLE; one line with room is enough", () => {
+    const speeds = new Map<string, Speed>([["a", "STANDARD"]]);
+    for (const discount of [
+      { kind: "PERCENT", percent: 10 } as const,
+      { kind: "FLAT", amountPaise: rupees(500n) } as const,
+    ]) {
+      expectDomainError(
+        () =>
+          price(
+            quote({
+              lines: [line("a", rupees(100n)), line("a", rupees(100n))],
+              coupon: { scope: "PLATFORM", discount },
+              speedBySeller: speeds,
+            }),
+          ),
+        "COUPON_NOT_APPLICABLE",
+      );
+      const priced = price(
+        quote({
+          lines: [line("a", rupees(100n)), line("a", rupees(1_000n))],
+          coupon: { scope: "PLATFORM", discount },
+          speedBySeller: speeds,
+        }),
+      );
+      expect(priced.mint > 0n).toBe(true);
+    }
+  });
+
+  it("a merchant coupon that gives nothing is unchanged by that rule (only platform coupons are refused)", () => {
+    const priced = price(
+      quote({
+        lines: [line("a", rupees(100n))],
+        coupon: { scope: "MERCHANT", companyId: "a", discount: { kind: "PERCENT", percent: 10 } },
+        speedBySeller: new Map<string, Speed>([["a", "STANDARD"]]),
+      }),
+    );
+    expect(priced.lines[0]?.sellerDisc).toBe(0n);
+  });
+
   it("a flat merchant coupon re-allocates value capped at the ₹100 floor to lines with room", () => {
     const priced = price(
       quote({
@@ -437,10 +476,11 @@ const quoteArb: fc.Arbitrary<Quote> = fc
   }));
 
 /**
- * The only rejection a by-construction valid quote can still meet: merchant-funded free Standard
- * delivery that exceeds the seller's proceeds on a cheap order.
+ * The only rejections a by-construction valid quote can still meet: merchant-funded free Standard
+ * delivery that exceeds the seller's proceeds on a cheap order, and a platform coupon on a cart whose every
+ * line is already at the ₹100 floor (it would give nothing).
  */
-const EXPECTED_REJECTIONS = new Set(["DELIVERY_UNAVAILABLE"]);
+const EXPECTED_REJECTIONS = new Set(["DELIVERY_UNAVAILABLE", "COUPON_NOT_APPLICABLE"]);
 const stats = { accepted: 0, rejected: 0 };
 
 /** Price the quote; a rejection must be a DomainError with an expected code and is counted. */

@@ -38,6 +38,9 @@ function consistent(a: {
     platformDiscountOrdersPaise: a.platformMint,
     platformDiscountRedemptionsPaise: a.platformMint,
     campaignSpentPaise: a.platformMint,
+    membershipPricesPaise: a.membership,
+    starterGrantsPaise: a.starter,
+    reliefGrantsPaise: a.relief,
   };
 }
 
@@ -142,6 +145,78 @@ describe("§7.4 reconciliation identity with the platform-mint, delivery-fee and
     });
   });
 
+  it("R5.5: SINK from memberships must equal the prices of the membership records; a mis-sized record is a finding", () => {
+    const t = consistent({
+      starter: 100n,
+      relief: 0n,
+      sponsorship: 0n,
+      platformMint: 0n,
+      fees: 0n,
+      delivery: 0n,
+      seed: 0n,
+      membership: 20n,
+      registration: 0n,
+    });
+    expect(checkSupplyIdentity(t)).toMatchObject({ ok: true, membershipExplained: true });
+    expect(checkSupplyIdentity({ ...t, membershipPricesPaise: 19n })).toMatchObject({
+      ok: false,
+      membershipExplained: false,
+    });
+    expect(checkSupplyIdentity({ ...t, membershipPricesPaise: 0n }).ok).toBe(false);
+  });
+
+  it("R6.6: starting and relief MINT must equal the grant records; a mis-sized grant record is a finding", () => {
+    const t = consistent({
+      starter: 100n,
+      relief: 7n,
+      sponsorship: 0n,
+      platformMint: 0n,
+      fees: 0n,
+      delivery: 0n,
+      seed: 0n,
+      membership: 0n,
+      registration: 0n,
+    });
+    expect(checkSupplyIdentity(t)).toMatchObject({ ok: true, grantsExplained: true });
+    expect(checkSupplyIdentity({ ...t, starterGrantsPaise: 99n })).toMatchObject({
+      ok: false,
+      grantsExplained: false,
+    });
+    expect(checkSupplyIdentity({ ...t, reliefGrantsPaise: 8n })).toMatchObject({
+      ok: false,
+      grantsExplained: false,
+    });
+  });
+
+  it("property: moving any one of the three grant or membership records off its journal total always breaks the identity", () => {
+    fc.assert(
+      fc.property(
+        fc.record({ starter: money, relief: money, membership: money }),
+        fc.integer({ min: 0, max: 2 }),
+        fc.bigInt({ min: 1n, max: 10n ** 6n }),
+        (a, which, delta) => {
+          const t = consistent({
+            ...a,
+            sponsorship: 0n,
+            platformMint: 0n,
+            fees: 0n,
+            delivery: 0n,
+            seed: 0n,
+            registration: 0n,
+          });
+          const broken: SupplyTerms =
+            which === 0
+              ? { ...t, starterGrantsPaise: t.starterGrantsPaise + delta }
+              : which === 1
+                ? { ...t, reliefGrantsPaise: t.reliefGrantsPaise + delta }
+                : { ...t, membershipPricesPaise: t.membershipPricesPaise + delta };
+          expect(checkSupplyIdentity(t).ok).toBe(true);
+          expect(checkSupplyIdentity(broken).ok).toBe(false);
+        },
+      ),
+    );
+  });
+
   it("parses the database's answer (decimal strings) and rejects anything that is not a whole number", () => {
     const parsed = parseSupplyTerms({
       mintedPaise: "100",
@@ -156,6 +231,9 @@ describe("§7.4 reconciliation identity with the platform-mint, delivery-fee and
       platformDiscountOrdersPaise: "0",
       platformDiscountRedemptionsPaise: "0",
       campaignSpentPaise: "0",
+      membershipPricesPaise: "0",
+      starterGrantsPaise: "100",
+      reliefGrantsPaise: "0",
     });
     expect(parsed.mintedPaise).toBe(100n);
     expect(checkSupplyIdentity(parsed).ok).toBe(true);

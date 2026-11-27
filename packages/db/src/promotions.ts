@@ -48,6 +48,9 @@ export interface PromotionsOverview {
   delaySeconds: number;
   activeMax: number;
   budgetMaxPaise: string;
+  /** The ceiling on the budgets of running and waiting campaigns together, and what they add up to now. */
+  openBudgetMaxPaise: string;
+  openBudgetPaise: string;
   windowMaxDays: number;
   percentMin: number;
   percentMax: number;
