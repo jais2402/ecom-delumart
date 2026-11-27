@@ -534,19 +534,26 @@ describe("pricing properties", () => {
             scope === "MERCHANT"
               ? { scope, companyId, discount: { kind: "FLAT", amountPaise } }
               : { scope, discount: { kind: "FLAT", amountPaise } };
-          const priced = price(
-            quote({
-              lines,
-              coupon,
-              speedBySeller: new Map<string, Speed>([
-                ["co-1", "STANDARD"],
-                ["co-2", "STANDARD"],
-              ]),
-              isMember: true,
-            }),
-          );
           const eligible = lines.filter((l) => scope === "PLATFORM" || l.sellerId === companyId);
           const headroom = eligible.reduce((a, l) => a + (l.listPaise - MIN_PRICE_PAISE), 0n);
+          const run = () =>
+            price(
+              quote({
+                lines,
+                coupon,
+                speedBySeller: new Map<string, Speed>([
+                  ["co-1", "STANDARD"],
+                  ["co-2", "STANDARD"],
+                ]),
+                isMember: true,
+              }),
+            );
+          if (scope === "PLATFORM" && headroom === 0n) {
+            // nothing to discount: a platform coupon is refused rather than redeemed for nothing (US-42, 0112)
+            expectDomainError(run, "COUPON_NOT_APPLICABLE");
+            return;
+          }
+          const priced = run();
           const given = priced.lines.reduce((a, l) => a + l.sellerDisc + l.platformDisc, 0n);
           // bigint: min(coupon value, headroom)
           if (amountPaise <= headroom) expect(given).toBe(amountPaise);
