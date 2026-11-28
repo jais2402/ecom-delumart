@@ -17,24 +17,6 @@ interface Profile {
 const HANDLE_RULE = /^[a-z0-9-]{3,24}$/;
 const RULES = "3 to 24 characters: lowercase letters, digits and hyphens.";
 
-label: string; hint: string }[] = [
-  {
-    key: "publicShelf",
-    label: "Show my collection on a public shelf",
-    hint: "Anyone with the link can see what you own.",
-  },
-  {
-    key: "showCollectorLevel",
-    label: "Show my collector level",
-    hint: "Your level appears next to your handle.",
-  },
-  {
-    key: "showHandleOnPurchases",
-    label: "Show my handle on purchases",
-    hint: "Sellers see your handle, not your name, on orders.",
-  },
-];
-
 /** The signed-in person's own handle, privacy switches and research opt-out. */
 export function ProfilePanel() {
   const session = useSession();
