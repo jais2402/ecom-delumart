@@ -25,6 +25,9 @@ describe("owner-terminal tools: target, confirmation, passwords", () => {
         expect(parseOwnerTarget(r.url).projectRef).toBe("abcdefghijklmnopqrst");
       }
     }
+    for (const noisy of [`\ufeff\u200bpostgresql://${user}:pw@${host}`, `URI: postgresql://${user}:pw@${host}`]) {
+      expect("url" in normaliseOwnerString(noisy)).toBe(true);
+    }
     const placeholder = normaliseOwnerString(`postgresql://${user}:[YOUR-PASSWORD]@${host}`);
     expect("url" in placeholder && connectionHasPassword(placeholder.url)).toBe(false);
     for (const bad of ["", "   ", "postgresql://postgres.abc", "mkyjsmxpuxbrxhsifwpk"]) {

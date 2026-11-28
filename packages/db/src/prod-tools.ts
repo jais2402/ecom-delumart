@@ -27,7 +27,11 @@ const REF = /^[a-z0-9]{20}$/;
  * asked for at the hidden prompt). Returns `{ error }` with a reason safe to show when it cannot help.
  */
 export function normaliseOwnerString(raw: string): { url: string } | { error: string } {
-  const text = raw.trim();
+  // invisible characters a copy can carry (zero-width, no-break space, byte-order mark), and any
+  // label or stray text copied before the string itself
+  let text = raw.replace(/[\u00a0\u200b-\u200d\u2060\ufeff]/g, "").trim();
+  const start = text.search(/postgres(?:ql)?:\/\//);
+  if (start > 0) text = text.slice(start).trim();
   if (text === "") {
     return {
       error:
