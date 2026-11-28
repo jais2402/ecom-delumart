@@ -34,10 +34,10 @@ export function SubCategoryNav({
     })),
   ];
   return (
-    <nav aria-label="Sub-categories" className="mb-4">
+    <nav aria-label="Sub-categories" className="relative mb-4">
       <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {links.map((l) => (
-          <li key={l.key} className="shrink-0">
+          <li key={l.key} className="relative shrink-0">
             <Link
               href={l.href}
               aria-current={l.active ? "page" : undefined}
