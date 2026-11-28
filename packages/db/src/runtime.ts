@@ -412,6 +412,14 @@ export {
 } from "./seller-analytics";
 export { type SessionActor, sessionActor } from "./session-actor";
 export {
+  type AdminStoreNews,
+  adminStoreNews,
+  type PublicStoreNews,
+  proposeStoreNews,
+  proposeStoreNewsClear,
+  publicStoreNews,
+} from "./store-news";
+export {
   assignDraft,
   blockInviter,
   decideProposal,

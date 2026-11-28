@@ -222,6 +222,8 @@ describe("Super Admin delayed actions and configuration versions (migration 0090
         "promo_campaign.create",
         "promo_campaign.pause",
         "promo_campaign.end",
+        "store_news.publish",
+        "store_news.clear",
       ]);
     });
 

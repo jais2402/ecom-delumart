@@ -3164,6 +3164,8 @@ describe("money attacks (security review)", () => {
         "core.admin_set_switch(text,boolean,text)",
         // sixth review (0046): the console's status (Super Admin only)
         "core.admin_status()",
+        // 0151: the console's store news view (Super Admin only; no money moves)
+        "core.admin_store_news()",
         // ninth review (0075): the holder of a number the sign-in service refused as taken, only when
         // unconfirmed and stale; the id stays on the server
         "core.auth_phone_holder(text,bytea)",
@@ -3267,6 +3269,8 @@ describe("money attacks (security review)", () => {
         "core.product_unavailable(uuid)",
         // 0090: the public announcement of an executed economy change (no person, no reason)
         "core.public_announcements()",
+        // 0151: the live store announcement's text and link (public; no person, no time)
+        "core.public_store_news()",
         // fifth review (0031): the database rate counter, hit by the server before a call; ninth
         // review (0076): with the client's network
         "core.rate_hit(text,bytea,integer,integer)",
