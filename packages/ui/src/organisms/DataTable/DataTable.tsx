@@ -55,7 +55,10 @@ export function DataTable<Row>({
               <th
                 key={column.key}
                 scope="col"
-                className={cn("px-3 py-2 font-bold", column.align === "right" ? "text-right" : "text-left")}
+                className={cn(
+                  "whitespace-nowrap px-3 py-2.5 text-xs font-bold uppercase tracking-wide text-fg-muted",
+                  column.align === "right" ? "text-right" : "text-left",
+                )}
               >
                 {column.header}
               </th>
@@ -64,11 +67,14 @@ export function DataTable<Row>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="border-b border-border last:border-b-0">
+            <tr
+              key={rowKey(row)}
+              className="border-b border-border last:border-b-0 hover:bg-surface-raised/50"
+            >
               {columns.map((column) => (
                 <td
                   key={column.key}
-                  className={cn("px-3 py-2 align-top", column.align === "right" && "text-right")}
+                  className={cn("px-3 py-3 align-top", column.align === "right" && "text-right")}
                 >
                   {column.cell(row)}
                 </td>

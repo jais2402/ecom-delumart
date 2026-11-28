@@ -1,22 +1,38 @@
 "use client";
 
-import { Alert, Badge, Button, DataTable, Heading, Switch, Text, WarehouseUsage } from "@delulu/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  DataTable,
+  Panel,
+  Switch,
+  TableSkeleton,
+  Text,
+  WarehouseUsage,
+} from "@delulu/ui";
 import { useState } from "react";
 import { api } from "../../_lib/api";
 import type { InventoryResponse } from "../../_lib/merchant";
 import { studioErrorText } from "../../_lib/studio";
 import { useApiGet } from "../../_lib/use-api";
-import { ErrorBlock, LoadingBlock } from "../LoadState";
+import { ErrorBlock } from "../LoadState";
 import { PortalTitle } from "./PortalTitle";
 
 /** /studio/inventory: warehouse space, the Zap hub (its real state), and stock for every product. */
 export function StudioInventory() {
   const loaded = useApiGet<InventoryResponse>("/api/v1/studio/inventory");
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PortalTitle>Inventory</PortalTitle>
-      {loaded.status === "loading" ? <LoadingBlock rows={3} label="Loading your inventory" /> : null}
-      {loaded.status === "error" ? <ErrorBlock message={loaded.message} onRetry={loaded.reload} /> : null}
+      {loaded.status === "loading" ? (
+        <TableSkeleton label="Loading your inventory" rows={4} columns={5} />
+      ) : null}
+      {loaded.status === "error" ? (
+        <Panel>
+          <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        </Panel>
+      ) : null}
       {loaded.status === "ready" ? <Body inventory={loaded.data} reload={loaded.reload} /> : null}
     </div>
   );
@@ -50,60 +66,47 @@ function Body({ inventory, reload }: { inventory: InventoryResponse; reload: () 
 
   return (
     <>
-      <section
-        aria-labelledby="inv-space"
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <Heading level={2} size="sm" id="inv-space">
-          Warehouse space
-        </Heading>
-        {inventory.warehouses.length === 0 ? (
-          <Text muted>Your starter warehouse is being set up.</Text>
-        ) : null}
-        {inventory.warehouses.map((w, i) => (
-          <div key={w.id} className="flex flex-col gap-1">
-            <WarehouseUsage
-              used={w.used}
-              capacity={w.capacity}
-              name={i === 0 ? "Starter warehouse" : `Warehouse ${i + 1}`}
-            />
-            <Text size="sm" muted>
-              {w.used} used, {w.free} free, {w.capacity} in total. Every unsold unit uses one slot.
-            </Text>
-          </div>
-        ))}
-      </section>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel id="inv-space" title="Warehouse space">
+          {inventory.warehouses.length === 0 ? (
+            <Text muted>Your starter warehouse is being set up.</Text>
+          ) : null}
+          {inventory.warehouses.map((w, i) => (
+            <div key={w.id} className="flex flex-col gap-1">
+              <WarehouseUsage
+                used={w.used}
+                capacity={w.capacity}
+                name={i === 0 ? "Starter warehouse" : `Warehouse ${i + 1}`}
+              />
+              <Text size="sm" muted>
+                {w.used} used, {w.free} free, {w.capacity} in total. Every unsold unit uses one slot.
+              </Text>
+            </div>
+          ))}
+        </Panel>
 
-      <section
-        aria-labelledby="inv-zap"
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <Heading level={2} size="sm" id="inv-zap">
-          Zap hub
-        </Heading>
-        <Text size="sm" muted>
-          A Zap hub lets your products offer Zap delivery in 10 minutes. You can have one hub.
-        </Text>
-        {starter ? (
-          <div className="flex items-center gap-3">
-            <Switch
-              aria-label="Zap hub"
-              checked={starter.zapHub}
-              disabled={busy}
-              onCheckedChange={(on) => void setHub(on)}
-            />
-            <Text size="sm">
-              Zap hub is currently <strong>{starter.zapHub ? "on" : "off"}</strong>.
-            </Text>
-          </div>
-        ) : null}
-        {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
-      </section>
+        <Panel id="inv-zap" title="Zap hub">
+          <Text size="sm" muted>
+            A Zap hub lets your products offer Zap delivery in 10 minutes. You can have one hub.
+          </Text>
+          {starter ? (
+            <div className="flex items-center gap-3">
+              <Switch
+                aria-label="Zap hub"
+                checked={starter.zapHub}
+                disabled={busy}
+                onCheckedChange={(on) => void setHub(on)}
+              />
+              <Text size="sm">
+                Zap hub is currently <strong>{starter.zapHub ? "on" : "off"}</strong>.
+              </Text>
+            </div>
+          ) : null}
+          {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
+        </Panel>
+      </div>
 
-      <section aria-labelledby="inv-products" className="flex flex-col gap-3">
-        <Heading level={2} size="sm" id="inv-products">
-          Stock by product
-        </Heading>
+      <Panel id="inv-products" title="Stock by product">
         <Text size="sm" muted>
           A product is low on stock at {inventory.lowStockThreshold} units or fewer.
         </Text>
@@ -152,7 +155,7 @@ function Body({ inventory, reload }: { inventory: InventoryResponse; reload: () 
             },
           ]}
         />
-      </section>
+      </Panel>
       <Button asChild variant="secondary" className="self-start">
         <a href="/studio/products">Manage listings</a>
       </Button>

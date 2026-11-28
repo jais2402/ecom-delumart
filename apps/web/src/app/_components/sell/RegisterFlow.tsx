@@ -7,12 +7,14 @@ import {
   EmptyState,
   FictionLabel,
   Heading,
+  Panel,
   PaymentMethodOption,
   Price,
   RegistrationReview,
   ShopIdentityForm,
   type ShopIdentityValues,
   Spinner,
+  StepIndicator,
   Text,
   WarehouseUsage,
 } from "@delulu/ui";
@@ -407,7 +409,7 @@ export function RegisterFlow() {
     const sponsored = parsePaise(receipt.sponsorshipPaise);
     const after = parsePaiseOrNull(receipt.balanceAfterPaise);
     return (
-      <Page title="Your shop is open" headingRef={stepHeading}>
+      <Page title="Your shop is open" headingRef={stepHeading} step={3}>
         <section aria-label="Registration confirmation" className="flex flex-col gap-4">
           <Heading level={2} size="md">
             {receipt.displayName}
@@ -457,8 +459,9 @@ export function RegisterFlow() {
     );
   }
 
+  const step = phase === "form" ? 0 : phase === "review" ? 1 : 2;
   return (
-    <Page>
+    <Page step={step}>
       {live}
       {phase === "processing" ? (
         <div
@@ -570,17 +573,22 @@ export function RegisterFlow() {
   );
 }
 
+const REGISTER_STEPS = ["Details", "Review fee", "Pay", "Open"] as const;
+
 function Page({
   children,
   title = "Register your shop",
   headingRef,
+  step,
 }: {
   children: React.ReactNode;
   title?: string;
   headingRef?: React.Ref<HTMLHeadingElement>;
+  /** Zero-based step of the registration, drawn as a step bar above the panel. */
+  step?: number;
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {headingRef ? (
         <Heading level={1} size="lg" tabIndex={-1} ref={headingRef} className="outline-none">
           {title}
@@ -588,7 +596,12 @@ function Page({
       ) : (
         <PageHeading>{title}</PageHeading>
       )}
-      {children}
+      {step !== undefined ? (
+        <nav aria-label="Registration progress" className="rounded-lg bg-surface p-4">
+          <StepIndicator steps={REGISTER_STEPS} current={step} />
+        </nav>
+      ) : null}
+      <Panel className="gap-6">{children}</Panel>
     </div>
   );
 }

@@ -1,6 +1,15 @@
 "use client";
 
-import { Alert, AppealForm, Badge, Heading, ListingStatus, type ListingStatusValue, Text } from "@delulu/ui";
+import {
+  Alert,
+  AppealForm,
+  Badge,
+  Heading,
+  ListingStatus,
+  type ListingStatusValue,
+  Panel,
+  Text,
+} from "@delulu/ui";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../_lib/api";
 import { type AppealRow, merchantErrorText } from "../../_lib/merchant";
@@ -72,27 +81,32 @@ export function StudioAppeals() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PortalTitle>Appeals</PortalTitle>
-      <Text muted>
-        If a listing was rejected or hidden and you think that was a mistake, you can appeal once per
-        decision.
-      </Text>
+      <Panel>
+        <Text muted>
+          If a listing was rejected or hidden and you think that was a mistake, you can appeal once per
+          decision.
+        </Text>
+      </Panel>
       {failed ? (
-        <ErrorBlock
-          message={failed}
-          onRetry={() => {
-            setFailed(null);
-            setTick((n) => n + 1);
-          }}
-        />
+        <Panel>
+          <ErrorBlock
+            message={failed}
+            onRetry={() => {
+              setFailed(null);
+              setTick((n) => n + 1);
+            }}
+          />
+        </Panel>
       ) : null}
-      {candidates === null && !failed ? <LoadingBlock rows={2} label="Loading your listings" /> : null}
+      {candidates === null && !failed ? (
+        <Panel>
+          <LoadingBlock rows={2} label="Loading your listings" />
+        </Panel>
+      ) : null}
       {candidates ? (
-        <section aria-labelledby="ap-can" className="flex flex-col gap-3">
-          <Heading level={2} size="sm" id="ap-can">
-            Listings you can appeal
-          </Heading>
+        <Panel id="ap-can" title="Listings you can appeal">
           {candidates.filter((c) => c.appealable || justSent[c.id]).length === 0 ? (
             <Text muted>None of your listings can be appealed right now.</Text>
           ) : null}
@@ -106,13 +120,10 @@ export function StudioAppeals() {
                 onSent={(a) => sent(c.id, a)}
               />
             ))}
-        </section>
+        </Panel>
       ) : null}
 
-      <section aria-labelledby="ap-list" className="flex flex-col gap-3">
-        <Heading level={2} size="sm" id="ap-list">
-          Your appeals
-        </Heading>
+      <Panel id="ap-list" title="Your appeals">
         {appeals.status === "loading" ? <LoadingBlock rows={2} label="Loading your appeals" /> : null}
         {appeals.status === "error" ? (
           <ErrorBlock message={appeals.message} onRetry={appeals.reload} />
@@ -123,7 +134,7 @@ export function StudioAppeals() {
         {appeals.status === "ready" && appeals.data.items.length > 0 ? (
           <ul aria-label="Appeals" className="flex flex-col gap-3">
             {appeals.data.items.map((a) => (
-              <li key={a.id} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
+              <li key={a.id} className="flex flex-col gap-2 rounded-lg border border-border p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Heading level={3} size="sm" className="break-words">
                     {a.productName ?? "Listing"}
@@ -145,7 +156,7 @@ export function StudioAppeals() {
             ))}
           </ul>
         ) : null}
-      </section>
+      </Panel>
     </div>
   );
 }
@@ -181,7 +192,7 @@ function AppealCard({
   return (
     <article
       aria-label={`Appeal: ${candidate.name}`}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+      className="flex flex-col gap-3 rounded-lg border border-border p-4"
     >
       <Heading level={3} size="sm" className="break-words">
         {candidate.name}

@@ -8,8 +8,9 @@ import {
   CouponForm,
   type CouponRequest,
   DataTable,
-  Heading,
+  Panel,
   Price,
+  TableSkeleton,
   Text,
 } from "@delulu/ui";
 import { useState } from "react";
@@ -23,7 +24,7 @@ import {
 } from "../../_lib/merchant";
 import { parsePaise } from "../../_lib/money";
 import { useApiGet } from "../../_lib/use-api";
-import { ErrorBlock, LoadingBlock } from "../LoadState";
+import { ErrorBlock } from "../LoadState";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PortalTitle } from "./PortalTitle";
 
@@ -38,10 +39,16 @@ const STATUS_TEXT: Record<CouponStatus, { label: string; tone: "success" | "warn
 export function StudioCoupons() {
   const loaded = useApiGet<CouponsResponse>("/api/v1/studio/coupons");
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PortalTitle>Coupons</PortalTitle>
-      {loaded.status === "loading" ? <LoadingBlock rows={3} label="Loading your coupons" /> : null}
-      {loaded.status === "error" ? <ErrorBlock message={loaded.message} onRetry={loaded.reload} /> : null}
+      {loaded.status === "loading" ? (
+        <TableSkeleton label="Loading your coupons" rows={3} columns={4} />
+      ) : null}
+      {loaded.status === "error" ? (
+        <Panel>
+          <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        </Panel>
+      ) : null}
       {loaded.status === "ready" ? <Body data={loaded.data} reload={loaded.reload} /> : null}
     </div>
   );
@@ -96,9 +103,11 @@ function Body({ data, reload }: { data: CouponsResponse; reload: () => void }) {
   return (
     <>
       <Alert tone="info">Discounts come out of your proceeds. DeluluMart does not pay for them.</Alert>
-      <Text data-testid="coupon-count" className="font-medium">
-        {data.activeCount} of {data.activeMax} active
-      </Text>
+      <Panel>
+        <Text data-testid="coupon-count" className="font-medium">
+          {data.activeCount} of {data.activeMax} active
+        </Text>
+      </Panel>
       <span role="status" aria-live="polite" className="sr-only">
         {notice ?? ""}
       </span>
@@ -118,108 +127,101 @@ function Body({ data, reload }: { data: CouponsResponse; reload: () => void }) {
         </Alert>
       ) : null}
 
-      <section aria-labelledby="cp-list" className="flex flex-col gap-3">
-        <Heading level={2} size="sm" id="cp-list">
-          Your coupons
-        </Heading>
-        <DataTable
-          caption="Your coupons"
-          emptyTitle="No coupons yet"
-          emptyDescription="Make one below. It takes a minute."
-          rows={data.items}
-          rowKey={(c) => c.id}
-          columns={[
-            {
-              key: "code",
-              header: "Code",
-              cell: (c) => (
-                <span className="flex flex-col gap-1">
-                  <code className="font-mono">{c.code}</code>
-                  <span className="text-xs text-fg-muted">{c.isPublic ? "Public" : "Private"}</span>
-                </span>
-              ),
-            },
-            {
-              key: "status",
-              header: "Status",
-              cell: (c) => <Badge tone={STATUS_TEXT[c.status].tone}>{STATUS_TEXT[c.status].label}</Badge>,
-            },
-            {
-              key: "terms",
-              header: "Terms",
-              cell: (c) => (
-                <ul className="list-disc pl-4">
-                  {describeCoupon(c).map((t) => (
-                    <li key={t}>{t}</li>
-                  ))}
-                </ul>
-              ),
-            },
-            { key: "redeemed", header: "Used", align: "right", cell: (c) => c.redeemed },
-            {
-              key: "given",
-              header: "Discount given",
-              align: "right",
-              cell: (c) => <Price amountPaise={parsePaise(c.discountGivenPaise)} display="exact" />,
-            },
-            {
-              key: "actions",
-              header: "Actions",
-              cell: (c) => (
-                <span className="flex flex-wrap gap-2">
-                  {c.status === "ACTIVE" ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      aria-label={`Pause coupon ${c.code}`}
-                      onClick={() => setConfirm({ coupon: c, status: "PAUSED" })}
-                    >
-                      Pause
-                    </Button>
-                  ) : null}
-                  {c.status === "PAUSED" ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={busy}
-                      aria-label={`Resume coupon ${c.code}`}
-                      onClick={() => void setStatus(c, "ACTIVE")}
-                    >
-                      Resume
-                    </Button>
-                  ) : null}
-                  {c.status === "ACTIVE" || c.status === "PAUSED" ? (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      aria-label={`End coupon ${c.code}`}
-                      onClick={() => setConfirm({ coupon: c, status: "ENDED" })}
-                    >
-                      End
-                    </Button>
-                  ) : null}
-                </span>
-              ),
-            },
-          ]}
-        />
-      </section>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <Panel id="cp-list" title="Your coupons">
+          <DataTable
+            caption="Your coupons"
+            emptyTitle="No coupons yet"
+            emptyDescription="Make one below. It takes a minute."
+            rows={data.items}
+            rowKey={(c) => c.id}
+            columns={[
+              {
+                key: "code",
+                header: "Code",
+                cell: (c) => (
+                  <span className="flex flex-col gap-1">
+                    <code className="font-mono">{c.code}</code>
+                    <span className="text-xs text-fg-muted">{c.isPublic ? "Public" : "Private"}</span>
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                cell: (c) => <Badge tone={STATUS_TEXT[c.status].tone}>{STATUS_TEXT[c.status].label}</Badge>,
+              },
+              {
+                key: "terms",
+                header: "Terms",
+                cell: (c) => (
+                  <ul className="list-disc pl-4">
+                    {describeCoupon(c).map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                ),
+              },
+              { key: "redeemed", header: "Used", align: "right", cell: (c) => c.redeemed },
+              {
+                key: "given",
+                header: "Discount given",
+                align: "right",
+                cell: (c) => <Price amountPaise={parsePaise(c.discountGivenPaise)} display="exact" />,
+              },
+              {
+                key: "actions",
+                header: "Actions",
+                cell: (c) => (
+                  <span className="flex flex-wrap gap-2">
+                    {c.status === "ACTIVE" ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        aria-label={`Pause coupon ${c.code}`}
+                        onClick={() => setConfirm({ coupon: c, status: "PAUSED" })}
+                      >
+                        Pause
+                      </Button>
+                    ) : null}
+                    {c.status === "PAUSED" ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy}
+                        aria-label={`Resume coupon ${c.code}`}
+                        onClick={() => void setStatus(c, "ACTIVE")}
+                      >
+                        Resume
+                      </Button>
+                    ) : null}
+                    {c.status === "ACTIVE" || c.status === "PAUSED" ? (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        aria-label={`End coupon ${c.code}`}
+                        onClick={() => setConfirm({ coupon: c, status: "ENDED" })}
+                      >
+                        End
+                      </Button>
+                    ) : null}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        </Panel>
 
-      <section
-        aria-labelledby="cp-new"
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <Heading level={2} size="sm" id="cp-new">
-          New coupon
-        </Heading>
-        {atLimit ? (
-          <Alert tone="warning">
-            You have {data.activeMax} active coupons, the most allowed. A new one will be refused until you
-            pause or end one.
-          </Alert>
-        ) : null}
-        <CouponForm onSubmit={(r) => void create(r)} busy={busy} error={error} resetKey={formKey} />
-      </section>
+        <Panel id="cp-new" title="New coupon">
+          {atLimit ? (
+            <Alert tone="warning">
+              You have {data.activeMax} active coupons, the most allowed. A new one will be refused until you
+              pause or end one.
+            </Alert>
+          ) : null}
+          <CouponForm onSubmit={(r) => void create(r)} busy={busy} error={error} resetKey={formKey} />
+        </Panel>
+      </div>
 
       <ConfirmDialog
         open={confirm !== null}

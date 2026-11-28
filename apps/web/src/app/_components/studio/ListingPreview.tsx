@@ -1,16 +1,13 @@
 "use client";
 
-import { Heading, type ListingFormValues, ProductCard, parseQuantity, parseRupees, Text } from "@delulu/ui";
+import { type ListingFormValues, Panel, ProductCard, parseQuantity, parseRupees, Text } from "@delulu/ui";
 
 /** The product card exactly as shoppers will see it, drawn from what is in the form right now. */
 export function ListingPreview({ values, storeName }: { values: ListingFormValues; storeName: string }) {
   const rupees = parseRupees(values.priceRupees);
   const quantity = parseQuantity(values.quantity);
   return (
-    <section aria-labelledby="preview-heading" className="flex flex-col gap-2">
-      <Heading level={2} size="sm" id="preview-heading">
-        Preview
-      </Heading>
+    <Panel id="preview" title="Preview">
       <Text size="sm" muted>
         This is how shoppers will see your product.
       </Text>
@@ -32,6 +29,6 @@ export function ListingPreview({ values, storeName }: { values: ListingFormValue
           headingLevel={3}
         />
       </div>
-    </section>
+    </Panel>
   );
 }

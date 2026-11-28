@@ -1,6 +1,22 @@
 "use client";
 
-import { Badge, PortalLayout, SidebarNav } from "@delulu/ui";
+import {
+  ArrowLeftIcon,
+  Badge,
+  BoxesIcon,
+  DashboardIcon,
+  LifeBuoyIcon,
+  PackageIcon,
+  Panel,
+  PortalLayout,
+  PortalNav,
+  type PortalNavGroup,
+  ReceiptIcon,
+  TagIcon,
+  TicketIcon,
+  TrendingUpIcon,
+  TruckIcon,
+} from "@delulu/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import type { CompanyView } from "../../_lib/selling";
@@ -25,6 +41,35 @@ export function currentHref(pathname: string): string {
   const section = SECTIONS.find((s) => s === segment);
   return section ? `/studio/${section}` : "/studio/products";
 }
+
+/** The Account group. Team goes here: another change adds `{ label: "Team", href: "/studio/team" }`. */
+const ACCOUNT_ITEMS: PortalNavGroup["items"] = [
+  { label: "Appeals", href: "/studio/appeals", icon: LifeBuoyIcon },
+  // TEAM SLOT (empty on purpose): do not add a placeholder link before the Team pages exist.
+];
+
+const NAV_GROUPS: readonly PortalNavGroup[] = [
+  { label: "Overview", items: [{ label: "Overview", href: "/studio/overview", icon: DashboardIcon }] },
+  {
+    label: "Catalogue",
+    items: [
+      { label: "Products", href: "/studio/products", icon: PackageIcon },
+      { label: "Pricing", href: "/studio/pricing", icon: TagIcon },
+      { label: "Inventory", href: "/studio/inventory", icon: BoxesIcon },
+      { label: "Shipping", href: "/studio/shipping", icon: TruckIcon },
+    ],
+  },
+  {
+    label: "Sales",
+    items: [
+      { label: "Orders", href: "/studio/orders", icon: ReceiptIcon },
+      { label: "Earnings", href: "/studio/earnings", icon: TrendingUpIcon },
+    ],
+  },
+  { label: "Marketing", items: [{ label: "Coupons", href: "/studio/coupons", icon: TicketIcon }] },
+  { label: "Account", items: ACCOUNT_ITEMS },
+  { items: [{ label: "Back to the shop", href: "/", icon: ArrowLeftIcon }] },
+];
 
 const StudioContext = createContext<CompanyView | null>(null);
 
@@ -51,37 +96,24 @@ export function StudioShell({ children }: { children: ReactNode }) {
   }, [loaded, router]);
 
   const current = currentHref(pathname);
-  const nav = (
-    <SidebarNav
-      label="Partner Portal"
-      currentHref={current}
-      items={[
-        { label: "Overview", href: "/studio/overview" },
-        { label: "Products", href: "/studio/products" },
-        { label: "Orders", href: "/studio/orders" },
-        { label: "Earnings", href: "/studio/earnings" },
-        { label: "Inventory", href: "/studio/inventory" },
-        { label: "Pricing", href: "/studio/pricing" },
-        { label: "Shipping", href: "/studio/shipping" },
-        { label: "Coupons", href: "/studio/coupons" },
-        { label: "Appeals", href: "/studio/appeals" },
-        { label: "Back to the shop", href: "/" },
-      ]}
-    />
-  );
+  const nav = <PortalNav label="Partner Portal" currentHref={current} groups={NAV_GROUPS} />;
   const topBar = (
     <>
       <Badge tone="highlight">You are in the portal, not the shop</Badge>
-      {company ? <span className="text-sm text-fg-muted">{company.displayName}</span> : null}
+      {company ? <span className="text-sm text-fg-on-band-muted">{company.displayName}</span> : null}
     </>
   );
 
   return (
     <PortalLayout nav={nav} topBar={topBar}>
       {!ok || loaded.status === "loading" || (loaded.status === "ready" && !company) ? (
-        <LoadingBlock rows={3} label="Opening your portal" />
+        <Panel>
+          <LoadingBlock rows={3} label="Opening your portal" />
+        </Panel>
       ) : loaded.status === "error" ? (
-        <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        <Panel>
+          <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        </Panel>
       ) : company ? (
         <StudioContext.Provider value={company}>{children}</StudioContext.Provider>
       ) : null}

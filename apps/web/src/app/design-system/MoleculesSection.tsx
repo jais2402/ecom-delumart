@@ -12,7 +12,9 @@ import {
   EmptyState,
   FormField,
   Input,
+  MediaRow,
   Pagination,
+  Panel,
   PaymentMethodOption,
   PinField,
   PriceBlock,
@@ -21,6 +23,7 @@ import {
   Stat,
   StepIndicator,
   StockBadge,
+  TableSkeleton,
   Tabs,
   TabsContent,
   TabsList,
@@ -124,6 +127,16 @@ export function MoleculesSection() {
             Try another card.
           </Alert>
         </div>
+      </Specimen>
+      <Specimen title="Panel and MediaRow">
+        <Panel id="demo-panel" title="Listings needing attention" className="w-full">
+          <ul>
+            <MediaRow title={<a href="#demo-panel">Moon crater snow globe</a>} meta={<span>Draft</span>} />
+          </ul>
+        </Panel>
+      </Specimen>
+      <Specimen title="TableSkeleton">
+        <TableSkeleton label="Loading the demo table" rows={2} columns={4} className="w-full" />
       </Specimen>
       <Specimen title="EmptyState">
         <EmptyState

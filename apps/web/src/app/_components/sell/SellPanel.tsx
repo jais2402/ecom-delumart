@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, CreatorRoutes, Heading, Text, UnlockCelebration } from "@delulu/ui";
+import { Alert, Button, CreatorRoutes, Panel, Text, UnlockCelebration } from "@delulu/ui";
 import { useEffect, useState } from "react";
 import { parsePaiseOrNull } from "../../_lib/money";
 import {
@@ -56,27 +56,33 @@ export function SellPanel() {
   );
 
   const intro = (
-    <section aria-label="How selling works" className="flex flex-col gap-2">
+    <Panel aria-label="How selling works" className="gap-2">
       <Text size="lg">Selling on DeluluMart is a game inside the game.</Text>
       <ul className="flex max-w-reading list-disc flex-col gap-1 pl-5">
         <li>Unlock creator access by one of two routes. Both are open to everyone.</li>
         <li>Register a shop with a one-time setup fee of fictional money.</li>
         <li>List impossible products. Nothing real is ever sold or shipped.</li>
       </ul>
-    </section>
+    </Panel>
   );
 
   const thresholdOf = (a: CreatorAccessResponse) =>
     parsePaiseOrNull(a.routes.spend.thresholdPaise) ?? THRESHOLD_FALLBACK;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeading>Sell on DeluluMart</PageHeading>
       {intro}
 
-      {session.status === "loading" ? <LoadingBlock rows={2} label="Loading" /> : null}
+      {session.status === "loading" ? (
+        <Panel>
+          <LoadingBlock rows={2} label="Loading" />
+        </Panel>
+      ) : null}
       {session.status === "error" ? (
-        <ErrorBlock message={session.message} onRetry={() => location.reload()} />
+        <Panel>
+          <ErrorBlock message={session.message} onRetry={() => location.reload()} />
+        </Panel>
       ) : null}
 
       {session.status === "signedOut" ? (
@@ -182,22 +188,22 @@ function NextStep({
 }) {
   if (!unlocked) {
     return (
-      <Text size="sm" muted>
-        Registering a shop opens as soon as either route is complete. Nothing here is a countdown: take your
-        time.
-      </Text>
+      <Panel>
+        <Text size="sm" muted>
+          Registering a shop opens as soon as either route is complete. Nothing here is a countdown: take your
+          time.
+        </Text>
+      </Panel>
     );
   }
   if (companyLoading || company === undefined)
-    return <LoadingBlock rows={1} label="Checking for your shop" />;
+    return (
+      <Panel>
+        <LoadingBlock rows={1} label="Checking for your shop" />
+      </Panel>
+    );
   return (
-    <section
-      aria-labelledby="next-step"
-      className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4"
-    >
-      <Heading level={2} size="sm" id="next-step">
-        {company ? "Your shop" : "Next step: register a shop"}
-      </Heading>
+    <Panel id="next-step" title={company ? "Your shop" : "Next step: register a shop"}>
       {company ? (
         <>
           <Text>
@@ -221,6 +227,6 @@ function NextStep({
           </Button>
         </>
       )}
-    </section>
+    </Panel>
   );
 }

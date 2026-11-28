@@ -9,11 +9,13 @@ import {
   DataTable,
   EmptyState,
   FormField,
-  Heading,
   Input,
+  Panel,
   Price,
+  ProductPicture,
   parseRupees,
   priceReading,
+  TableSkeleton,
   Text,
 } from "@delulu/ui";
 import { useCallback, useEffect, useState } from "react";
@@ -27,7 +29,7 @@ import {
   listingFieldErrors,
   studioErrorText,
 } from "../../_lib/studio";
-import { ErrorBlock, LoadingBlock } from "../LoadState";
+import { ErrorBlock } from "../LoadState";
 import { PortalTitle } from "./PortalTitle";
 
 const REASON_LABEL: Record<string, string> = {
@@ -77,20 +79,28 @@ export function StudioPricing() {
   return (
     <div className="flex flex-col gap-4">
       <PortalTitle>Pricing</PortalTitle>
-      <Text size="sm" muted>
-        Put a live listing on sale at a lower price. Shoppers see a crossed-out "Was" price only when it is
-        the lowest price the listing had in the last {rules?.referenceLookbackDays ?? "…"} days, it is higher
-        than the sale price, and the listing was published for at least {rules?.referenceMinHours ?? "…"}{" "}
-        hours in that time; otherwise they see only the current price. Ending a sale brings back the list
-        price.
-      </Text>
-      {state.status === "loading" ? <LoadingBlock rows={3} label="Loading your prices" /> : null}
-      {state.status === "error" ? <ErrorBlock message={state.message} onRetry={retry} /> : null}
+      <Panel>
+        <Text size="sm">
+          Put a live listing on sale at a lower price. Shoppers see a crossed-out "Was" price only when it is
+          the lowest price the listing had in the last {rules?.referenceLookbackDays ?? "…"} days, it is
+          higher than the sale price, and the listing was published for at least{" "}
+          {rules?.referenceMinHours ?? "…"} hours in that time; otherwise they see only the current price.
+          Ending a sale brings back the list price.
+        </Text>
+      </Panel>
+      {state.status === "loading" ? <TableSkeleton label="Loading your prices" rows={3} columns={3} /> : null}
+      {state.status === "error" ? (
+        <Panel>
+          <ErrorBlock message={state.message} onRetry={retry} />
+        </Panel>
+      ) : null}
       {state.status === "ready" && state.items.length === 0 ? (
-        <EmptyState
-          title="No live listings"
-          description="Only published listings can go on sale. Publish one first."
-        />
+        <Panel>
+          <EmptyState
+            title="No live listings"
+            description="Only published listings can go on sale. Publish one first."
+          />
+        </Panel>
       ) : null}
       {state.status === "ready" ? (
         <ul className="flex list-none flex-col gap-4 p-0">
@@ -190,16 +200,21 @@ function PricingCard({ initial }: { initial: Listing }) {
   }
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <Heading level={2} size="sm" id={headingId}>
+    <Panel
+      id={headingId}
+      title={
+        <span className="flex items-center gap-3">
+          <ProductPicture
+            alt=""
+            hue={listing.live?.templateId ?? 0}
+            seed={listing.id}
+            className="size-10 shrink-0 rounded-md"
+          />
           {name}
-        </Heading>
-        {sale.active ? <Badge tone="highlight">On sale</Badge> : null}
-      </div>
+        </span>
+      }
+      actions={sale.active ? <Badge tone="highlight">On sale</Badge> : null}
+    >
       <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[12rem_minmax(0,1fr)]">
         <dt className="text-fg-muted">Shoppers pay</dt>
         <dd>{livePrice !== null ? <Price amountPaise={livePrice} display="exact" /> : "—"}</dd>
@@ -296,6 +311,6 @@ function PricingCard({ initial }: { initial: Listing }) {
           ]}
         />
       ) : null}
-    </section>
+    </Panel>
   );
 }

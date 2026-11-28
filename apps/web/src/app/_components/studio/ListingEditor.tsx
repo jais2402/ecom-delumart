@@ -4,13 +4,13 @@ import {
   Alert,
   Button,
   FormField,
-  Heading,
   Input,
   type ListingField,
   ListingForm,
   type ListingFormMode,
   type ListingFormValues,
   ListingStatus,
+  Panel,
   Text,
 } from "@delulu/ui";
 import { useEffect, useRef, useState } from "react";
@@ -160,14 +160,18 @@ export function ListingEditor({ productId }: { productId: string | null }) {
       return (
         <div className="flex flex-col gap-4">
           <PageHeading>Listing</PageHeading>
-          <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+          <Panel>
+            <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+          </Panel>
         </div>
       );
     }
     return (
       <div className="flex flex-col gap-4">
         <PageHeading>Listing</PageHeading>
-        <LoadingBlock rows={4} label="Loading your listing" />
+        <Panel>
+          <LoadingBlock rows={4} label="Loading your listing" />
+        </Panel>
       </div>
     );
   }
@@ -317,38 +321,40 @@ export function ListingEditor({ productId }: { productId: string | null }) {
         {announce}
       </span>
       {listing ? (
-        <ListingStatus
-          status={listing.status}
-          approvedNeedsStock={listing.approvedNeedsStock}
-          reasons={reasons}
-          moderationReason={decisionReason}
-        >
-          {polling ? (
-            <Text size="sm" muted>
-              Checking again every couple of seconds…
-            </Text>
-          ) : null}
-          {status === "PUBLISHED" ? (
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="secondary">
-                <a href={`/p/${listing.id}`}>View the public page</a>
-              </Button>
-              <Button asChild variant="secondary">
-                <a href={`/store/${company.handle}`}>View your shop</a>
-              </Button>
-            </div>
-          ) : null}
-          {status === "HIDDEN" ? (
-            <Text size="sm" muted>
-              If you think this was a mistake, an appeal option is coming. For now there is nothing to send.
-            </Text>
-          ) : null}
-        </ListingStatus>
+        <Panel>
+          <ListingStatus
+            status={listing.status}
+            approvedNeedsStock={listing.approvedNeedsStock}
+            reasons={reasons}
+            moderationReason={decisionReason}
+          >
+            {polling ? (
+              <Text size="sm" muted>
+                Checking again every couple of seconds…
+              </Text>
+            ) : null}
+            {status === "PUBLISHED" ? (
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="secondary">
+                  <a href={`/p/${listing.id}`}>View the public page</a>
+                </Button>
+                <Button asChild variant="secondary">
+                  <a href={`/store/${company.handle}`}>View your shop</a>
+                </Button>
+              </div>
+            ) : null}
+            {status === "HIDDEN" ? (
+              <Text size="sm" muted>
+                If you think this was a mistake, an appeal option is coming. For now there is nothing to send.
+              </Text>
+            ) : null}
+          </ListingStatus>
+        </Panel>
       ) : null}
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Panel className="gap-6">
           <ListingForm
             values={values}
             onChange={setValues}
@@ -367,8 +373,8 @@ export function ListingEditor({ productId }: { productId: string | null }) {
               Delete this draft
             </Button>
           ) : null}
-        </div>
-        <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-4">
+        </Panel>
+        <aside aria-label="Live preview" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
           <ListingPreview values={values} storeName={company.displayName} />
         </aside>
       </div>
@@ -386,16 +392,18 @@ export function ListingEditor({ productId }: { productId: string | null }) {
         />
       ) : null}
       {listing?.status === "PUBLISHED" && !listing.pending ? (
-        <PublishedActions
-          listing={listing}
-          freeSlots={freeSlots}
-          onChanged={(p, n) => {
-            setListing(p);
-            setNotice(n);
-            setAnnounce(n.text);
-            companyNow.reload();
-          }}
-        />
+        <Panel>
+          <PublishedActions
+            listing={listing}
+            freeSlots={freeSlots}
+            onChanged={(p, n) => {
+              setListing(p);
+              setNotice(n);
+              setAnnounce(n.text);
+              companyNow.reload();
+            }}
+          />
+        </Panel>
       ) : null}
 
       <ConfirmDialog
@@ -484,13 +492,7 @@ function AllocatePanel({
   }
 
   return (
-    <section
-      aria-labelledby="alloc-heading"
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-    >
-      <Heading level={2} size="sm" id="alloc-heading">
-        Approved: add stock to publish
-      </Heading>
+    <Panel id="alloc" title="Approved: add stock to publish">
       <Text size="sm">
         A person approved this listing, but your warehouse did not have room at the time. Your free space is
         {freeSlots === null ? " not known right now" : ` ${freeSlots} slots`}.{" "}
@@ -515,6 +517,6 @@ function AllocatePanel({
       <Button className="self-start" loading={busy} onClick={() => void publish()}>
         Publish now
       </Button>
-    </section>
+    </Panel>
   );
 }

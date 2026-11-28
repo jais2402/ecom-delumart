@@ -8,8 +8,12 @@ import {
   ListingStatus,
   type ListingStatusValue,
   Pagination,
+  Panel,
+  PlusIcon,
   Price,
+  ProductPicture,
   Select,
+  TableSkeleton,
   Text,
 } from "@delulu/ui";
 import { useCallback, useEffect, useState } from "react";
@@ -17,7 +21,7 @@ import { api, describeError } from "../../_lib/api";
 import { parsePaise } from "../../_lib/money";
 import { formatWhen } from "../../_lib/orders";
 import { countCaps, LISTING_CAPS, type Listing, type ListingPage, type NextAction } from "../../_lib/studio";
-import { ErrorBlock, LoadingBlock } from "../LoadState";
+import { ErrorBlock } from "../LoadState";
 import { PageHeading } from "../PageHeading";
 import { PortalTitle } from "./PortalTitle";
 
@@ -34,7 +38,7 @@ const STATUS_OPTIONS: { value: "" | ListingStatusValue; label: string }[] = [
   { value: "ARCHIVED", label: "Archived" },
 ];
 
-const ACTION_LABEL: Record<NextAction, string> = {
+export const ACTION_LABEL: Record<NextAction, string> = {
   SUBMIT: "Finish and submit",
   ALLOCATE_STOCK: "Add stock and publish",
   WAIT_FOR_SCREENING: "Check progress",
@@ -92,7 +96,7 @@ export function StudioProducts() {
     return (
       <div className="flex flex-col gap-4">
         <PageHeading>Your products</PageHeading>
-        <LoadingBlock rows={4} label="Loading your products" />
+        <TableSkeleton label="Loading your products" rows={5} columns={6} />
       </div>
     );
   }
@@ -100,7 +104,9 @@ export function StudioProducts() {
     return (
       <div className="flex flex-col gap-4">
         <PageHeading>Your products</PageHeading>
-        <ErrorBlock message={state.message} onRetry={retry} />
+        <Panel>
+          <ErrorBlock message={state.message} onRetry={retry} />
+        </Panel>
       </div>
     );
   }
@@ -116,115 +122,142 @@ export function StudioProducts() {
       <PortalTitle
         actions={
           <Button asChild>
-            <a href="/studio/new">New listing</a>
+            <a href="/studio/new">
+              <PlusIcon aria-hidden="true" size={18} />
+              New listing
+            </a>
           </Button>
         }
       >
         Your products
       </PortalTitle>
-      <Text size="sm" muted data-testid="caps">
-        {caps.drafts} of {LISTING_CAPS.drafts} drafts · {caps.published} of {LISTING_CAPS.published} published
-      </Text>
 
       {state.items.length === 0 ? (
-        <EmptyState
-          title="No listings yet"
-          description="Make your first listing: a name, a price, some stock. You can save it as a draft and finish later."
-          action={
-            <Button asChild>
-              <a href="/studio/new">Create your first listing</a>
-            </Button>
-          }
-        />
+        <Panel aria-label="No listings">
+          <Text size="sm" muted data-testid="caps">
+            {caps.drafts} of {LISTING_CAPS.drafts} drafts · {caps.published} of {LISTING_CAPS.published}{" "}
+            published
+          </Text>
+          <EmptyState
+            title="No listings yet"
+            description="Make your first listing: a name, a price, some stock. You can save it as a draft and finish later."
+            action={
+              <Button asChild>
+                <a href="/studio/new">Create your first listing</a>
+              </Button>
+            }
+          />
+        </Panel>
       ) : (
-        <>
-          <div className="max-w-xs">
-            <label htmlFor="status-filter" className="mb-1 block text-sm font-medium text-fg">
-              Filter by status
-            </label>
-            <Select
-              id="status-filter"
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value as "" | ListingStatusValue);
-                setPage(1);
-              }}
-            >
-              {STATUS_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
+        <Panel id="products-list" aria-label="Listings" flush>
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 p-4 md:p-5">
+            <div className="w-full max-w-xs">
+              <label htmlFor="status-filter" className="mb-1 block text-sm font-medium text-fg">
+                Filter by status
+              </label>
+              <Select
+                id="status-filter"
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value as "" | ListingStatusValue);
+                  setPage(1);
+                }}
+              >
+                {STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <Text size="sm" muted data-testid="caps">
+              {caps.drafts} of {LISTING_CAPS.drafts} drafts · {caps.published} of {LISTING_CAPS.published}{" "}
+              published
+            </Text>
           </div>
-          {filtered.length === 0 ? (
-            <Alert tone="info">No listings with that status.</Alert>
-          ) : (
-            <DataTable
-              caption="Your listings"
-              rows={rows}
-              rowKey={(l) => l.id}
-              columns={[
-                {
-                  key: "name",
-                  header: "Name",
-                  cell: (l) => (
-                    <a
-                      href={`/studio/${l.id}`}
-                      className="inline-flex min-h-touch items-center break-words font-medium text-action underline"
-                    >
-                      {shown(l)?.name ?? "Untitled draft"}
-                    </a>
-                  ),
-                },
-                {
-                  key: "status",
-                  header: "Status",
-                  cell: (l) => (
-                    <ListingStatus status={l.status} approvedNeedsStock={l.approvedNeedsStock} compact />
-                  ),
-                },
-                {
-                  key: "price",
-                  header: "Price",
-                  align: "right",
-                  cell: (l) => {
-                    const v = shown(l);
-                    return v ? <Price amountPaise={parsePaise(v.pricePaise)} /> : "—";
+          <div className="flex flex-col gap-4 px-4 pb-4 md:px-5 md:pb-5">
+            {filtered.length === 0 ? (
+              <Alert tone="info">No listings with that status.</Alert>
+            ) : (
+              <DataTable
+                caption="Your listings"
+                rows={rows}
+                rowKey={(l) => l.id}
+                columns={[
+                  {
+                    key: "name",
+                    header: "Name",
+                    cell: (l) => {
+                      const v = shown(l);
+                      return (
+                        <span className="flex min-w-48 items-center gap-3">
+                          <ProductPicture
+                            alt=""
+                            hue={v?.templateId ?? 0}
+                            seed={l.id}
+                            className="size-12 shrink-0 rounded-md"
+                          />
+                          <a
+                            href={`/studio/${l.id}`}
+                            className="inline-flex min-h-touch items-center break-words font-medium text-action underline"
+                          >
+                            {v?.name ?? "Untitled draft"}
+                          </a>
+                        </span>
+                      );
+                    },
                   },
-                },
-                {
-                  key: "stock",
-                  header: "Stock (available / issued)",
-                  cell: (l) =>
-                    l.status === "PUBLISHED" || l.stock.issued > 0
-                      ? `${l.stock.available} / ${l.stock.issued}${l.edition ? ` of ${l.edition.supply}` : ""}`
-                      : "—",
-                },
-                {
-                  key: "updated",
-                  header: "Updated",
-                  cell: (l) => formatWhen(l.updatedAt ?? l.createdAt),
-                },
-                {
-                  key: "next",
-                  header: "Next",
-                  cell: (l) => (
-                    <Button asChild variant="secondary" size="sm">
-                      <a
-                        href={`/studio/${l.id}`}
-                        aria-label={`${ACTION_LABEL[l.nextAction]}: ${shown(l)?.name ?? "untitled draft"}`}
-                      >
-                        {ACTION_LABEL[l.nextAction]}
-                      </a>
-                    </Button>
-                  ),
-                },
-              ]}
-            />
-          )}
-          {pageCount > 1 ? <Pagination page={current} pageCount={pageCount} onPageChange={setPage} /> : null}
-        </>
+                  {
+                    key: "status",
+                    header: "Status",
+                    cell: (l) => (
+                      <ListingStatus status={l.status} approvedNeedsStock={l.approvedNeedsStock} compact />
+                    ),
+                  },
+                  {
+                    key: "price",
+                    header: "Price",
+                    align: "right",
+                    cell: (l) => {
+                      const v = shown(l);
+                      return v ? <Price amountPaise={parsePaise(v.pricePaise)} /> : "—";
+                    },
+                  },
+                  {
+                    key: "stock",
+                    header: "Stock (available / issued)",
+                    cell: (l) =>
+                      l.status === "PUBLISHED" || l.stock.issued > 0
+                        ? `${l.stock.available} / ${l.stock.issued}${l.edition ? ` of ${l.edition.supply}` : ""}`
+                        : "—",
+                  },
+                  {
+                    key: "updated",
+                    header: "Updated",
+                    cell: (l) => formatWhen(l.updatedAt ?? l.createdAt),
+                  },
+                  {
+                    key: "next",
+                    header: "Next",
+                    cell: (l) => (
+                      <Button asChild variant="secondary" size="sm">
+                        <a
+                          href={`/studio/${l.id}`}
+                          aria-label={`${ACTION_LABEL[l.nextAction]}: ${shown(l)?.name ?? "untitled draft"}`}
+                        >
+                          {ACTION_LABEL[l.nextAction]}
+                        </a>
+                      </Button>
+                    ),
+                  },
+                ]}
+              />
+            )}
+            {pageCount > 1 ? (
+              <Pagination page={current} pageCount={pageCount} onPageChange={setPage} />
+            ) : null}
+          </div>
+        </Panel>
       )}
     </div>
   );
