@@ -48,6 +48,9 @@ export const ADMIN_ACTION_KINDS = [
   "promo_campaign.create",
   "promo_campaign.pause",
   "promo_campaign.end",
+  // the Super Admin's store announcement (migration 0151, decision #27): published and cleared only through the queue
+  "store_news.publish",
+  "store_news.clear",
 ] as const;
 export type AdminActionKind = (typeof ADMIN_ACTION_KINDS)[number];
 

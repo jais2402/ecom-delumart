@@ -1,7 +1,9 @@
 export * from "./address/index";
 export * from "./analytics/index";
 export * from "./card/index";
+export * from "./catalog/index";
 export * from "./console-config/index";
+export * from "./contact/index";
 export * from "./errors/index";
 export * from "./experiments/index";
 export * from "./export/index";
@@ -21,3 +23,4 @@ export * from "./progression/index";
 export * from "./promotions/index";
 export * from "./review/index";
 export * from "./screening/index";
+export * from "./store-news/index";

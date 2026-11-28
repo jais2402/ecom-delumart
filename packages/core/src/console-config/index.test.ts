@@ -46,6 +46,8 @@ describe("US-60: the delayed-action rules (R16.6)", () => {
       "promo_campaign.create",
       "promo_campaign.pause",
       "promo_campaign.end",
+      "store_news.publish",
+      "store_news.clear",
     ]);
   });
 
