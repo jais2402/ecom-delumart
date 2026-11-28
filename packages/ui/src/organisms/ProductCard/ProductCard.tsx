@@ -45,6 +45,8 @@ export type ProductCardProps = Omit<ComponentPropsWithRef<"article">, "children"
   delivery?: { standardArrival: string; zapReady?: string };
   /** The rating line under the name (a `CardRating`). Nothing is drawn when absent: a product with no public reviews has none. */
   rating?: ReactNode;
+  /** "card" (default): the picture above the text. "row": a small picture beside the text, for list views. */
+  layout?: "card" | "row";
 };
 
 /** The words of the tag on the picture: a state the data has, or nothing. Zap eligibility is the fallback when no delivery line says it. */
@@ -90,9 +92,11 @@ export function ProductCard({
   save,
   delivery,
   rating,
+  layout = "card",
   className,
   ...props
 }: ProductCardProps) {
+  const row = layout === "row";
   const uid = useId();
   const nameId = `${uid}-name`;
   const priceId = `${uid}-price`;
@@ -111,12 +115,18 @@ export function ProductCard({
   return (
     <article
       className={cn(
-        "group relative flex h-full flex-col gap-2 rounded-lg focus-within:outline focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-focus",
+        "group relative flex h-full gap-2 rounded-lg focus-within:outline focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-focus",
+        row ? "flex-row items-start gap-4" : "flex-col",
         className,
       )}
       {...props}
     >
-      <div className="relative overflow-hidden rounded-lg bg-surface-raised">
+      <div
+        className={cn(
+          "relative overflow-hidden rounded-lg bg-surface-raised",
+          row && "w-24 shrink-0 sm:w-40",
+        )}
+      >
         <ProductPicture
           imageSrc={imageSrc}
           hue={hue}
@@ -140,65 +150,67 @@ export function ProductCard({
         ) : null}
         {save ? <div className="absolute top-2 right-2 z-10">{save}</div> : null}
       </div>
-      <p id={sellerId} className="truncate text-sm text-fg-muted">
-        <span className="sr-only">Sold by </span>
-        {storeName}
-      </p>
-      <Heading
-        level={headingLevel}
-        size="sm"
-        id={nameId}
-        className="-mt-1 line-clamp-2 min-h-12 text-base font-normal tracking-normal"
-      >
-        <a
-          href={href}
-          aria-labelledby={nameId}
-          aria-describedby={`${priceId} ${sellerId}`}
-          className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+      <div className={cn("flex min-w-0 flex-col gap-2", row ? "flex-1 gap-1" : "contents")}>
+        <p id={sellerId} className="truncate text-sm text-fg-muted">
+          <span className="sr-only">Sold by </span>
+          {storeName}
+        </p>
+        <Heading
+          level={headingLevel}
+          size="sm"
+          id={nameId}
+          className="-mt-1 line-clamp-2 min-h-12 text-base font-normal tracking-normal"
         >
-          {name}
-        </a>
-      </Heading>
-      {hook ? <p className="line-clamp-1 text-sm text-fg-muted">{hook}</p> : null}
-      {rating ? <div className="text-sm">{rating}</div> : null}
-      <p id={priceId} className="flex flex-wrap items-baseline gap-x-2">
-        <Price
-          amountPaise={pricePaise}
-          className={cn("text-xl font-bold", reduced ? "text-accent" : "text-fg")}
-        />
-        {reduced && referencePricePaise !== undefined ? (
-          <>
-            <span className="text-fg-muted">
-              <span className="sr-only">Was </span>
-              <Price
-                amountPaise={referencePricePaise}
-                className="text-sm font-normal text-fg-muted line-through"
-              />
-            </span>
-            {percentOff > 0 ? (
-              <span className="text-sm font-bold text-accent">
-                {percentOff}% <span className="font-normal">off</span>
+          <a
+            href={href}
+            aria-labelledby={nameId}
+            aria-describedby={`${priceId} ${sellerId}`}
+            className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+          >
+            {name}
+          </a>
+        </Heading>
+        {hook ? <p className="line-clamp-1 text-sm text-fg-muted">{hook}</p> : null}
+        {rating ? <div className="text-sm">{rating}</div> : null}
+        <p id={priceId} className="flex flex-wrap items-baseline gap-x-2">
+          <Price
+            amountPaise={pricePaise}
+            className={cn("text-xl font-bold", reduced ? "text-accent" : "text-fg")}
+          />
+          {reduced && referencePricePaise !== undefined ? (
+            <>
+              <span className="text-fg-muted">
+                <span className="sr-only">Was </span>
+                <Price
+                  amountPaise={referencePricePaise}
+                  className="text-sm font-normal text-fg-muted line-through"
+                />
               </span>
-            ) : null}
-          </>
+              {percentOff > 0 ? (
+                <span className="text-sm font-bold text-accent">
+                  {percentOff}% <span className="font-normal">off</span>
+                </span>
+              ) : null}
+            </>
+          ) : null}
+        </p>
+        {actions ? (
+          <div className="relative z-10 flex items-center gap-2 [&>*]:min-w-0 [&>*]:flex-1">{actions}</div>
         ) : null}
-      </p>
-      {actions ? (
-        <div className="relative z-10 flex items-center gap-2 [&>*]:min-w-0 [&>*]:flex-1">{actions}</div>
-      ) : null}
-      {delivery ? (
-        <div className="flex items-start gap-2 text-sm text-fg">
-          <Icon icon={Truck} size={18} className="mt-0.5 shrink-0" />
-          {delivery.zapReady ? (
-            <p className="font-bold">{delivery.zapReady}</p>
-          ) : (
-            <p>
-              Standard delivery
-              <span className="block font-bold">{delivery.standardArrival}</span>
-            </p>
-          )}
-        </div>
-      ) : null}
+        {delivery ? (
+          <div className="flex items-start gap-2 text-sm text-fg">
+            <Icon icon={Truck} size={18} className="mt-0.5 shrink-0" />
+            {delivery.zapReady ? (
+              <p className="font-bold">{delivery.zapReady}</p>
+            ) : (
+              <p>
+                Standard delivery
+                <span className="block font-bold">{delivery.standardArrival}</span>
+              </p>
+            )}
+          </div>
+        ) : null}
+      </div>
     </article>
   );
 }

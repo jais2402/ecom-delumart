@@ -19,6 +19,8 @@ export type ProductGridProps = Omit<ComponentPropsWithRef<"div">, "children"> & 
   loading?: boolean;
   /** How many placeholder cards to show while loading. */
   loadingCount?: number;
+  /** "grid" (default): cards in columns. "list": one row per product, with a small picture beside the text. */
+  layout?: "grid" | "list";
 };
 
 export function ProductGrid({
@@ -29,10 +31,14 @@ export function ProductGrid({
   headingLevel = 3,
   loading = false,
   loadingCount = 8,
+  layout = "grid",
   className,
   ...props
 }: ProductGridProps) {
-  const columns = "grid grid-cols-2 gap-x-4 gap-y-8 md:gap-x-6 md:gap-y-10 md:grid-cols-3 lg:grid-cols-4";
+  const list = layout === "list";
+  const columns = list
+    ? "flex flex-col gap-4 md:gap-6"
+    : "grid grid-cols-2 gap-x-4 gap-y-8 md:gap-x-6 md:gap-y-10 md:grid-cols-3 lg:grid-cols-4";
   if (loading) {
     return (
       <div className={className} {...props}>
@@ -61,8 +67,8 @@ export function ProductGrid({
     <div className={className} {...props}>
       <ul aria-label={label} className={cn(columns)}>
         {items.map(({ id, ...card }) => (
-          <li key={id}>
-            <ProductCard headingLevel={headingLevel} {...card} />
+          <li key={id} className={cn(list && "border-b border-border pb-4 last:border-b-0 md:pb-6")}>
+            <ProductCard headingLevel={headingLevel} layout={list ? "row" : "card"} {...card} />
           </li>
         ))}
       </ul>

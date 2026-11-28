@@ -29,6 +29,7 @@ export function PriceBar({
   return (
     <section
       aria-label={label}
+      data-price-bar=""
       className={cn(
         "fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex flex-col gap-3 bg-ink p-3 text-fg-on-ink shadow-overlay",
         "md:static md:rounded-xl md:p-6 md:shadow-none",
