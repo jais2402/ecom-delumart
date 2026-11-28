@@ -214,8 +214,12 @@ try {
         .last()
         .waitFor();
       await admin.getByRole("heading", { level: 2, name: "Waiting" }).waitFor();
-      await admin.getByText(/Applies in 2[34] h/).waitFor();
+      await admin
+        .getByText(/Applies in 2[34] h/)
+        .last()
+        .waitFor();
       await shot(admin, "store-news-02-waiting");
+      await visitor.goto("/", { waitUntil: "load" }); // a same-origin page for the API call
       const pub = await call(visitor, "GET", "/api/v1/announcements");
       assert.equal(pub.body.news, null);
       await admin
@@ -223,7 +227,10 @@ try {
         .first()
         .fill("Not this week after all");
       await admin.getByRole("button", { name: "Cancel this change" }).click();
-      await admin.getByText(/^Cancelled:/).waitFor();
+      await admin
+        .getByText(/^Cancelled:/)
+        .last()
+        .waitFor();
       await admin.getByRole("form", { name: "Publish store news" }).waitFor();
     },
   );
@@ -258,7 +265,10 @@ try {
   await step("clearing goes through the queue and removes the bar's text", async () => {
     await admin.getByLabel(/^Reason for clearing/).fill(REASON);
     await admin.getByRole("button", { name: "Propose clearing" }).click();
-    await admin.getByText(/Proposed: clear the store news/).waitFor();
+    await admin
+      .getByText(/Proposed: clear the store news/)
+      .last()
+      .waitFor();
     expedite();
     const pub = await call(visitor, "GET", "/api/v1/announcements");
     assert.equal(pub.body.news, null);

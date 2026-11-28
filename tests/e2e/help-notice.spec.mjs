@@ -257,7 +257,7 @@ try {
       ]) {
         await page.getByRole("heading", { level: 2, name: topic }).waitFor();
       }
-      const buttons = page.locator("button[aria-expanded]");
+      const buttons = page.locator(":is(h2, h3, h4) > button[aria-expanded]");
       const total = await buttons.count();
       assert.ok(total >= 20, `only ${total} questions`);
       assert.equal(await page.locator('button[aria-expanded="true"]').count(), 0, "a question starts open");
@@ -302,7 +302,7 @@ try {
       .getByRole("status")
       .filter({ hasText: /1 question matches/ })
       .waitFor();
-    assert.equal(await page.locator("button[aria-expanded]").count(), 1);
+    assert.equal(await page.locator(":is(h2, h3, h4) > button[aria-expanded]").count(), 1);
     assert.equal(
       await page.getByRole("button", { name: "How does my PIN work?" }).getAttribute("aria-expanded"),
       "true",
@@ -317,7 +317,7 @@ try {
     await page.getByText("Nothing in the help centre matches").waitFor();
     await page.getByRole("button", { name: "Clear search" }).click();
     assert.equal(await box.inputValue(), "");
-    assert.ok((await page.locator("button[aria-expanded]").count()) >= 20);
+    assert.ok((await page.locator(":is(h2, h3, h4) > button[aria-expanded]").count()) >= 20);
   });
 
   await step("FAQ: /help#delivery and /help#buying-pin open their item and bring it into view", async () => {
