@@ -325,6 +325,17 @@ ever one Super Admin; running it for another email moves the role. **Safe to sha
 - **Daily (Vercel Cron)**: `apps/web/vercel.json` calls `GET /api/cron/daily` once a day (Hobby
   allows one run per day per job, at a time Vercel picks within the hour). It works as soon as
   `CRON_SECRET` and `JOBS_SIGNING_KEY` are set.
+- **Daily reconciliation (Vercel Cron, its own job)**: `apps/web/vercel.json` also calls `GET /api/cron/reconcile`
+  once a day, half an hour after the jobs. It checks the books against the ledger (decisions.md #22) in its own
+  function (`maxDuration = 60`, the check's statement timeout is 50 s from `SERVER_CONFIG.reconciliation`), so it can
+  never use up the jobs budget and the jobs can never keep it from running. It needs the same `CRON_SECRET` and
+  `JOBS_SIGNING_KEY` as the daily jobs. A mismatch switches purchases off and the Super Admin sees a banner on every
+  console page and the history on **Reconciliation**; a failed or timed-out run writes an alert and, after three in a
+  row (`reconciliation_max_consecutive_failures`), switches purchases off the same way; if the job stops running for more
+  than 25 hours the console banner says the reconciliation has gone quiet and `GET /api/v1/admin/health` reports
+  `reconciliation.status: "stale"` (the jobs run writes the one alert). Hobby allows two cron jobs, one run a day each.
+  To run it by hand or from another scheduler: `POST /api/internal/reconcile/run` with the same HMAC signature as the jobs
+  endpoint (body `{}`); it is idempotent, so a late or doubled call is harmless.
 - **Every 10 minutes (GitHub Actions, free)**: listing screening and the stuck-session watchdog need
   more than daily. GitHub → the repository → Settings → *Secrets and variables* → *Actions* → *New
   repository secret*: add `DELULU_APP_ORIGIN` (your https origin) and `DELULU_JOBS_SIGNING_KEY` (the
@@ -372,7 +383,7 @@ real services. Check each once; `pnpm db:doctor` and `/api/v1/admin/health` cove
     returns a new session, which the app ends at once through `/logout?scope=local`.
 13. Vercel overwrites `X-Forwarded-For` with the client address (hence `TRUSTED_PROXY_HOPS=1`);
     `x-vercel-ip-*` headers carry the place (analytics).
-14. Vercel Hobby: one cron run per day; `maxDuration = 60` is allowed for the cron route.
+14. Vercel Hobby: one cron run per day per job, two jobs (jobs and reconciliation); `maxDuration = 60` is allowed for both cron routes.
 15. The build finds the workspace packages with Root Directory `apps/web` (pnpm 10 from
     `packageManager`; if Vercel uses another pnpm, set the env var `ENABLE_EXPERIMENTAL_COREPACK=1`).
 16. Supabase's per-IP auth rate limits see Vercel's addresses, not the players': if sign-ins start
@@ -440,7 +451,8 @@ real services. Check each once; `pnpm db:doctor` and `/api/v1/admin/health` cove
 | Log `[auth] access token refused ISSUER` / `AUDIENCE` | `SUPABASE_URL` differs from the project | check `SUPABASE_URL` |
 | Log `[auth] session not live in the database` | the database cannot read `auth.sessions` or the user is banned | doctor output |
 | Log `[auth] sign-in email not sent 4xx` | Supabase refused to send (rate limit, SMTP) | that line |
-| `/api/cron/daily` 401 | `CRON_SECRET` missing or different | nothing |
+| `/api/cron/daily` or `/api/cron/reconcile` 401 | `CRON_SECRET` missing or different | nothing |
+| Console banner "The reconciliation has gone quiet" | `/api/cron/reconcile` has not succeeded for 25 hours | the cron's log in Vercel; then run it by hand |
 | jobs workflow `HTTP 403` | key mismatch or clock skew > 60 s | the workflow log |
 
 Never share: any connection string, password, key, `sb_secret_...`, `CRON_SECRET`, cookie value,
