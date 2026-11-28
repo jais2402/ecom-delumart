@@ -325,7 +325,7 @@ Recommendation: the managed auth service bundled with the free database (Supabas
 - Uniqueness is checked and the fingerprint written in the same transaction that marks the phone verified; the unique index settles simultaneous sign-ups. The "already in use" answer is returned only on that verified path.
 - Number reassignment moves the fingerprint to the newly verified account and clears it on the old one in one transaction; sign-in never depends on the phone, so this cannot be used for account takeover.
 - Deletion erases phone and email and writes their fingerprints to `identity_tombstone` with an expiry; provisioning consults it to decide whether a starting grant is due.
-- Onboarding order: verify email sign-in → verify phone → birthdate and adult check → provisioning.
+- Onboarding order: verify email sign-in → verify phone → choose a public handle → birthdate and adult check → provisioning (decisions.md #20).
 
 Provisioning (`POST /account/provision`) is one transaction keyed on `auth_subject`: user row, bank account, ledger account, wallet, starter grant journal, card. Unique constraints make a concurrent second callback return the existing records (US-01, US-14).
 

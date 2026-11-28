@@ -133,6 +133,10 @@ try {
     await page.waitForURL(/\/onboarding\/verify/);
     await page.getByLabel("6-digit verification code").fill(CODE);
     await page.getByRole("button", { name: "Verify code" }).click();
+    await page.waitForURL(/\/onboarding\/handle/);
+    await page.getByLabel("Username").fill(`pl-${Math.random().toString(36).slice(2, 10)}`);
+    await page.getByText(/is available\./).waitFor();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.waitForURL(/\/onboarding\/birthdate/);
     await page.getByLabel("Day").selectOption("15");
     await page.getByLabel("Month").selectOption({ label: "June" });

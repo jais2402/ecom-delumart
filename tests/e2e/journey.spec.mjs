@@ -134,6 +134,10 @@ try {
     await page.getByLabel("6-digit verification code").fill(CODE);
     await noOverflow(page, "/onboarding/verify");
     await page.getByRole("button", { name: "Verify code" }).click();
+    await page.waitForURL(/\/onboarding\/handle/);
+    await page.getByLabel("Username").fill(`pl-${Math.random().toString(36).slice(2, 10)}`);
+    await page.getByText(/is available\./).waitFor();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.waitForURL(/\/onboarding\/birthdate/);
   });
 
@@ -172,7 +176,7 @@ try {
 
   await step("public product HTML (no cookies) has no balance, handle or email", async () => {
     const me = await api(page, "/api/v1/me");
-    // onboarding assigns no handle yet (no API sets one), so the handle check applies only when present
+    // the handle chosen in onboarding is public text: it must not reach the public page HTML
     const handle = me.body.profile?.handle ?? null;
     const html = await (await fetch(`${BASE}/p/${product.id}`)).text();
     if (handle) assert.ok(!html.includes(handle), "the public HTML contains the handle");

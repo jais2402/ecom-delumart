@@ -20,6 +20,7 @@ const PIN = "482915";
 const CODE = "000000";
 const run = Math.random().toString(36).slice(2, 10);
 const EMAIL = `cart-${run}@example.com`;
+const USERNAME = `pl-${Math.random().toString(36).slice(2, 10)}`;
 const PHONE = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
 
 const results = [];
@@ -168,6 +169,10 @@ try {
     await page.waitForURL(/\/onboarding\/verify/);
     await page.getByLabel("6-digit verification code").fill(CODE);
     await page.getByRole("button", { name: "Verify code" }).click();
+    await page.waitForURL(/\/onboarding\/handle/);
+    await page.getByLabel("Username").fill(USERNAME);
+    await page.getByText(/is available\./).waitFor();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.waitForURL(/\/onboarding\/birthdate/);
     await page.getByLabel("Day").selectOption("15");
     await page.getByLabel("Month").selectOption({ label: "June" });
@@ -384,21 +389,28 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
   });
 
-  await step("profile: save a handle and a privacy switch, then reject a reserved handle", async () => {
-    await page.goto("/account/profile");
-    await page.getByRole("textbox", { name: "Handle", exact: true }).waitFor();
-    const handle = `cart-${run}`.slice(0, 24).toLowerCase();
-    await page.getByRole("textbox", { name: "Handle", exact: true }).fill(handle);
-    await page.getByRole("switch", { name: "Show my collector level" }).click();
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await page.getByText("Your profile is up to date.").waitFor();
-    await page.reload();
-    await page.getByRole("textbox", { name: "Handle", exact: true }).waitFor();
-    assert.equal(await page.getByRole("textbox", { name: "Handle", exact: true }).inputValue(), handle);
-    await page.getByRole("textbox", { name: "Handle", exact: true }).fill("admin");
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await page.getByText("That handle is not available. Try another one.").waitFor();
-  });
+  await step(
+    "profile: the username chosen at sign-up is shown read-only, and a privacy switch saves",
+    async () => {
+      await page.goto("/account/profile");
+      await page.getByRole("heading", { level: 2, name: "Your username" }).waitFor();
+      assert.equal(await page.getByTestId("username").textContent(), USERNAME);
+      assert.equal(
+        await page.getByRole("textbox", { name: "Username" }).count(),
+        0,
+        "the username is editable",
+      );
+      await page
+        .getByText(/cannot be changed/)
+        .first()
+        .waitFor();
+      await page.getByRole("switch", { name: "Show my collector level" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText("Your profile is up to date.").waitFor();
+      await page.reload();
+      assert.equal(await page.getByTestId("username").textContent(), USERNAME);
+    },
+  );
 } catch {
   console.log(`\nStopped at: ${current}`);
   process.exitCode = 1;
