@@ -93,7 +93,7 @@ export interface ReconciliationStanding {
 export function staleBannerText(r: ReconciliationStanding | undefined): string | null {
   if (r?.status !== "stale") return null;
   const since = r.lastRunAt ? ` since ${formatWhen(r.lastRunAt)}` : " since it was installed";
-  return `The daily reconciliation has not run${since}. Nothing is checking the books until it does: check that the cron job /api/cron/reconcile is scheduled in Vercel (apps/web/vercel.json) and that CRON_SECRET and JOBS_SIGNING_KEY are set.`;
+  return `The daily reconciliation has not run${since}. Nothing is checking the books until it does: check that the cron job /api/cron/reconcile is scheduled in Vercel (apps/web/vercel.json) and that the cron secret and the jobs signing key are set in its environment (the build refuses to put the variable names into browser code, so they are named in docs/deploy-runbook.md).`;
 }
 
 /** "an hour", "30 minutes", "a day": a whole number of seconds in the words a person would use. */

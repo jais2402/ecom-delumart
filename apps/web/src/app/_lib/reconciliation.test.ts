@@ -98,9 +98,10 @@ describe("US-58: the console banner for a reconciliation that has gone quiet", (
     expect(staleBannerText({ status: "stale", lastRunAt: null })).toMatch(
       /has not run since it was installed/,
     );
-    // it points at the cron job and the two settings that make it run
+    // it points at the cron job and the settings that make it run (never the variable names: browser code may not carry them)
+    expect(staleBannerText({ status: "stale", lastRunAt: null })).not.toMatch(/CRON_SECRET|JOBS_SIGNING_KEY/);
     expect(staleBannerText({ status: "stale", lastRunAt: null })).toMatch(
-      /\/api\/cron\/reconcile.*CRON_SECRET/,
+      /\/api\/cron\/reconcile.*cron secret/,
     );
     for (const status of ["ok", "mismatch", "never"] as const)
       expect(staleBannerText({ status, lastRunAt: null }), status).toBeNull();
