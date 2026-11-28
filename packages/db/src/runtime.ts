@@ -252,6 +252,19 @@ export {
   storeCoupons,
 } from "./merchant";
 export {
+  type CouponPerformance,
+  type EarningsExport,
+  type EarningsExportRow,
+  myEarningsExport,
+  myOrdersExport,
+  mySellerAnalytics,
+  type OrdersExport,
+  type OrdersExportRow,
+  type SellerAnalytics,
+  type Speed,
+  type SpeedCell,
+} from "./seller-analytics";
+export {
   type OnboardingStatus,
   onboardingStatus,
   type RecordBirthdateInput,

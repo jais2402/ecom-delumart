@@ -10,6 +10,7 @@ import {
   mySellerOrders,
 } from "../src/merchant";
 import { productReviews, reviewSummaries, saveReview } from "../src/review";
+import { myEarningsExport, myOrdersExport, mySellerAnalytics } from "../src/seller-analytics";
 import {
   aMinuteLater,
   CLEAN,
@@ -531,5 +532,34 @@ describe("eighth security review: no application role reads an order's time-orde
       expect((await mySellerOrder(pool, { ...as, orderRef: ref ?? "" })).orderRef).toBe(ref);
     }
     expect(settled).toBe(true);
+  });
+
+  it("US-45 (seller analytics and exports, 0120): the seller's new reads hold no order-side id, no sub-day time and no buyer, and do not tick at a sale", async () => {
+    const as = { authSessionId: s.u.authSessionId };
+    const p = asFixture(await publishListing(pool, s, { quantity: 4 }));
+    const reads = async () =>
+      JSON.stringify(
+        [
+          await mySellerAnalytics(pool, { ...as, days: 30 }),
+          await myEarningsExport(pool, { ...as, days: 30 }),
+          await myOrdersExport(pool, { ...as, days: 30 }),
+        ],
+        (_k, v) => (typeof v === "bigint" ? v.toString() : v),
+      );
+    await plant(pool, (c) => c.query("UPDATE core.order_group SET created_at = created_at - interval '1 day'"));
+    const before = await reads();
+    // the generated scan: every string in the answers
+    const strings = [...before.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? "");
+    expect(strings.length).toBeGreaterThan(20);
+    for (const str of strings) {
+      expect(orderSide.has(str.toLowerCase()), `order-side id in ${str}`).toBe(false);
+      expect(str, "a time finer than a day").not.toMatch(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/);
+    }
+    expect(before).not.toContain(buyer.userId);
+    // a purchase now (today) changes none of it: the period ends at the last local midnight
+    const b = await user(pool);
+    await payFor(pool, b, await checkout(pool, b, [p], { [s.companyId]: "STANDARD" }));
+    expect(await reads()).toBe(before);
+    expect(await reconcile(pool)).toEqual(CLEAN);
   });
 });

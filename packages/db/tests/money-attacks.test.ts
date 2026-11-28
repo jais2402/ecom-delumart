@@ -3201,6 +3201,8 @@ describe("money attacks (security review)", () => {
         // 0041: the owner's coupons; 0042: earnings and inventory
         "core.my_coupons()",
         "core.my_earnings(integer)",
+        // 0120: the owner's analytics and the rows of the two CSV exports (whole days, no buyer)
+        "core.my_earnings_export(integer)",
         "core.my_inventory()",
         // 0110: the actor's own membership status (read only; the clock decides, no money moves)
         "core.my_membership()",
@@ -3208,6 +3210,7 @@ describe("money attacks (security review)", () => {
         // 0058: the buyer's own order destination
         "core.my_order_delivery(uuid)",
         "core.my_orders(uuid,integer)",
+        "core.my_orders_export(integer)",
         // 0103: the actor's own payment attempts (read only)
         "core.my_payment_attempt(uuid)",
         "core.my_payments(text,integer)",
@@ -3217,6 +3220,7 @@ describe("money attacks (security review)", () => {
         // 0078: the actor's own review of a product and whether they may write one
         "core.my_review(uuid)",
         "core.my_saves(uuid,integer)",
+        "core.my_seller_analytics(integer)",
         "core.my_seller_order(text)",
         "core.my_seller_orders(text,integer)",
         "core.my_statement(bigint,integer)",

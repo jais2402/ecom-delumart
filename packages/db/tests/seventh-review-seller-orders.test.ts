@@ -93,6 +93,10 @@ describe("seventh security review: the seller's order reference", () => {
       earnings: await sellerRead("SELECT core.my_earnings(7) AS r"),
       inventory: await sellerRead("SELECT core.my_inventory() AS r"),
       brand: await sellerRead("SELECT core.my_brand_progress() AS r"),
+      // 0120: the analytics and the two exports (whole days; dates, never times)
+      analytics: await sellerRead("SELECT core.my_seller_analytics(30) AS r"),
+      earningsExport: await sellerRead("SELECT core.my_earnings_export(30) AS r"),
+      ordersExport: await sellerRead("SELECT core.my_orders_export(30) AS r"),
     };
     const otherReads: Record<string, unknown> = {
       coupons: await sellerRead("SELECT core.my_coupons() AS r"),
