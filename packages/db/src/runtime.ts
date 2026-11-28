@@ -164,6 +164,8 @@ export {
   purgeAnalyticsEvents,
   purgeIdempotencyRecords,
   purgeRateCounters,
+  type ReconciliationStepResult,
+  reconciliationStep,
   rollupAnalytics,
   type SafetyNetResult,
   type ScreeningOutcome,
@@ -327,6 +329,11 @@ export {
   STARTER_GRANT_PAISE,
 } from "./provision";
 export { type RateHitInput, rateHit } from "./rate";
+export {
+  adminReconciliation,
+  type PurchasesSwitchView,
+  type ReconciliationOverview,
+} from "./reconciliation";
 export { claimRelief, type ReliefClaim, type ReliefReason, type ReliefStatus, reliefStatus } from "./relief";
 export {
   type AdminReview,

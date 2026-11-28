@@ -3153,6 +3153,8 @@ describe("money attacks (security review)", () => {
         "core.admin_payment_methods()",
         // 0111: the console's platform campaigns and budgets (Super Admin only; no money moves)
         "core.admin_promotions()",
+        // 0131: the daily reconciliation's history (Super Admin only, checked inside)
+        "core.admin_reconciliation(integer)",
         "core.admin_report_resolve(uuid,text,text)",
         "core.admin_reports(uuid,integer)",
         // 0078: Super Admin review moderation (each refuses anyone but the Super Admin; no money moves)
@@ -3364,8 +3366,9 @@ describe("money attacks (security review)", () => {
         "core.phone_holds_expired(integer)",
         "core.purge_idempotency_records()",
         "core.rate_purge(interval)", // fifth review (0031): expired rate counter windows
-        // 0111: the supply identity (totals only; the daily reconciliation job's read)
-        "core.reconciliation_identity()",
+        // 0130: the daily reconciliation (judges the books itself as the owner; the identity's own grant to the jobs
+        // role was revoked; the only thing it can change is the purchases switch, OFF, with an audit row)
+        "core.reconciliation_step()",
         // 0036: the screening job reads the queue and applies its verdicts
         "core.screening_apply(uuid,uuid,text,jsonb)",
         "core.screening_pending(integer)",

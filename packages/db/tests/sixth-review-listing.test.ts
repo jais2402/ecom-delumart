@@ -192,6 +192,8 @@ describe("sixth security review: listing submissions", () => {
           "openAppeals",
           "openReportCases",
           "publication",
+          // 0131: the purchases switch and whether the daily reconciliation turned it off
+          "purchases",
           "screeningStalled",
         ].sort(),
       );

@@ -55,6 +55,13 @@ export interface AdminHealth {
   /** ISO time (UTC, to the second) of the last job run the database accepted; null if never. */
   jobsLastRunAt: string | null;
   jobsRuns: number | null;
+  /** The daily reconciliation (0131): the last run's time (ISO, UTC, to the second) and status. */
+  reconciliation: {
+    lastRunAt: string | null;
+    status: "ok" | "mismatch" | "never";
+    failingTerms: string[];
+    purchasesEnabled: boolean;
+  };
 }
 
 export async function adminHealth(pool: Pool, input: { authSessionId: string }): Promise<AdminHealth> {
@@ -68,6 +75,17 @@ export async function adminHealth(pool: Pool, input: { authSessionId: string }):
       sessionMaxAgeSeconds: Number(r.sessionMaxAgeSeconds),
       jobsLastRunAt: r.jobsLastRunAt ?? null,
       jobsRuns: r.jobsRuns === null || r.jobsRuns === undefined ? null : Number(r.jobsRuns),
+      reconciliation: {
+        lastRunAt: r.reconciliation?.lastRunAt ?? null,
+        status:
+          r.reconciliation?.status === "ok" || r.reconciliation?.status === "mismatch"
+            ? r.reconciliation.status
+            : "never",
+        failingTerms: Array.isArray(r.reconciliation?.failingTerms)
+          ? r.reconciliation.failingTerms.map(String)
+          : [],
+        purchasesEnabled: r.reconciliation?.purchasesEnabled !== false,
+      },
     };
   });
 }

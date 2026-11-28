@@ -777,6 +777,8 @@ export interface ModerationOverdue {
 
 export interface AdminStatus {
   publication: { enabled: boolean; updatedAt: Date | null };
+  /** The purchases switch, and whether the daily reconciliation turned it off (0131). */
+  purchases: { enabled: boolean; updatedAt: Date | null; offByReconciliation: boolean };
   moderationOverdue: ModerationOverdue;
   /**
    * Submissions stuck in SCREENING (seventh review, 0057): `count` older than the threshold, the
@@ -805,8 +807,14 @@ export async function adminStatus(pool: Pool, input: Session): Promise<AdminStat
     one<Json>(c, "SELECT core.admin_status() AS r", []),
   );
   const p = (r.publication ?? {}) as Json;
+  const pu = (r.purchases ?? {}) as Json;
   return {
     publication: { enabled: p.enabled === true, updatedAt: p.updatedAt ? date(p.updatedAt) : null },
+    purchases: {
+      enabled: pu.enabled === true,
+      updatedAt: pu.updatedAt ? date(pu.updatedAt) : null,
+      offByReconciliation: pu.offByReconciliation === true,
+    },
     moderationOverdue: moderationOverdueOf(r.moderationOverdue),
     screeningStalled: moderationOverdueOf(r.screeningStalled),
     needsReview: Number(r.needsReview ?? 0),

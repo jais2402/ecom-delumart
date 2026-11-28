@@ -5,6 +5,7 @@
  * idempotency record purges (0031, 0018) and the stuck-session watchdog (0030). Every job is
  * idempotent: running it twice changes nothing the first run did not.
  */
+import type { ReconciliationTerm } from "@delulu/core";
 import type { Pool, PoolClient } from "pg";
 import { mapCommandError, one, requireUuid } from "./command";
 import type { FieldCode } from "./listing";
@@ -236,4 +237,44 @@ export async function membershipExpiryStep(pool: Pool, limit = 200): Promise<Mem
     ),
   );
   return { expiring: Number(r.expiring), expired: Number(r.expired), renewed: Number(r.renewed) };
+}
+
+export interface ReconciliationStepResult {
+  /** The last run was ok and younger than the interval: nothing was checked or stored. */
+  skipped: boolean;
+  ok: boolean;
+  /** The stored run's id; null when skipped. */
+  runId: string | null;
+  ranAt: string;
+  /** The identities that failed, by name; empty when ok or skipped. */
+  failingTerms: ReconciliationTerm[];
+  /** This run turned the purchases switch off. */
+  switchedOff: boolean;
+}
+
+/**
+ * The reconciliation.daily step (migration 0130): judges the books in one snapshot, stores an append-only run record
+ * and, on a mismatch, turns the purchases switch OFF (audited, once), writes one outbox alert and reports the failing
+ * identities by name. Never turns anything on. Idempotent and safe under concurrent runs (they take turns); a clean
+ * run is skipped while the last one is younger than the configured interval.
+ */
+export async function reconciliationStep(pool: Pool): Promise<ReconciliationStepResult> {
+  const r = await asJobs(pool, (c) =>
+    one<{
+      skipped: boolean;
+      ok: boolean;
+      runId?: string;
+      ranAt: string;
+      failingTerms?: ReconciliationTerm[];
+      switchedOff?: boolean;
+    }>(c, "SELECT core.reconciliation_step() AS r", []),
+  );
+  return {
+    skipped: r.skipped === true,
+    ok: r.ok === true,
+    runId: r.runId ?? null,
+    ranAt: new Date(r.ranAt).toISOString(),
+    failingTerms: r.failingTerms ?? [],
+    switchedOff: r.switchedOff === true,
+  };
 }
