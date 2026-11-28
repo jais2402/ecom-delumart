@@ -1,7 +1,8 @@
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { updateProfile } from "../src/profile";
 import {
+  clearUsername,
   createTestDatabase,
   provisionAccount,
   provisionInput,
@@ -32,6 +33,10 @@ describe("own profile: core.update_profile", () => {
   });
   afterAll(async () => {
     await db.drop();
+  });
+  // these tests edit the handle of an account that has none; one chosen in onboarding is locked (0141)
+  beforeEach(async () => {
+    await clearUsername(pool, a.userId, b.userId);
   });
 
   it("sets handle, privacy and research opt-out for the signed-in user only, and returns the own profile", async () => {
@@ -115,6 +120,7 @@ describe("own profile: core.update_profile", () => {
     const racers = await Promise.all(
       Array.from({ length: 4 }, () => provisionAccount(pool, provisionInput())),
     );
+    await clearUsername(pool, ...racers.map((r) => r.userId));
     const contested = handle("race");
     const outcomes = await Promise.all(
       racers.map((r) => codeOf(updateProfile(pool, { authSessionId: r.authSessionId, handle: contested }))),

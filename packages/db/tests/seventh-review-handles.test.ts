@@ -7,7 +7,14 @@ import { companyQuote } from "../src/company";
 import { createCoupon } from "../src/merchant";
 import { updateProfile } from "../src/profile";
 import { codeOf, type ProductFixture, user } from "./checkout-fixtures";
-import { createTestDatabase, plant, stateOf, type TestDatabase, type TestUser, uuidv7 } from "./helpers";
+import {
+  createTestDatabase,
+  plant,
+  stateOf,
+  type TestDatabase,
+  type TestUser,
+  uuidv7,
+} from "./helpers";
 import { creator, ensureCategories } from "./listing-fixtures";
 import { completePassport, published } from "./selling-fixtures";
 
@@ -47,6 +54,9 @@ describe("seventh security review: handles and coupon codes", () => {
     "minor 4 (shared table with packages/core): user handle %s accepted=%s",
     async (h, accepted) => {
       const u = await user(pool);
+      // a username chosen in onboarding is locked (0141), and accepted spellings of earlier cases fold together
+      // (moon-lamps, moonlamps): this table checks the word rules only, so no handle is held
+      await pool.query("UPDATE core.user_profile SET handle = NULL");
       expect(await codeOf(updateProfile(pool, { authSessionId: u.authSessionId, handle: h }))).toBe(
         accepted ? "ok" : "CONFLICT",
       );

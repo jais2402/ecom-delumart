@@ -47,6 +47,8 @@ export const ERROR_CODES = [
   "COMPANY_EXISTS",
   "HANDLE_TAKEN",
   "HANDLE_RESERVED",
+  // the player's username is chosen once and cannot be changed (migration 0141)
+  "USERNAME_LOCKED",
   // relief grant: not claimable now (balance, already claimed today); lifetime cap reached
   "RELIEF_NOT_ELIGIBLE",
   "RELIEF_LIMIT",

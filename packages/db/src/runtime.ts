@@ -257,6 +257,7 @@ export {
   type RecordBirthdateInput,
   type RecordPhoneVerifiedInput,
   recordBirthdate,
+  recordHandle,
   recordPhoneVerified,
 } from "./onboarding";
 export {
@@ -305,6 +306,9 @@ export {
   phoneNumberAttempt,
 } from "./phone";
 export {
+  filterAvailableHandles,
+  type HandleAvailability,
+  handleAvailability,
   type OwnProfile,
   type ProfilePrivacy,
   type UpdateProfileInput,

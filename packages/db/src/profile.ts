@@ -70,3 +70,42 @@ export async function updateProfile(pool: Pool, input: UpdateProfileInput): Prom
   );
   return { ...stored, privacy: privacyOf(stored.privacy) };
 }
+
+export type HandleAvailability = "AVAILABLE" | "INVALID" | "NOT_ALLOWED" | "TAKEN";
+
+/**
+ * The read-only handle check of migration 0140, as app_web for the caller's session: one of
+ * AVAILABLE, INVALID (format), NOT_ALLOWED (reserved or look-alike) or TAKEN, and nothing else.
+ * Limited per account in the database (RATE_LIMITED beyond).
+ */
+export async function handleAvailability(
+  pool: Pool,
+  input: { authSessionId: string; handle: string },
+): Promise<HandleAvailability> {
+  return asWeb(pool, input.authSessionId, async (c) => {
+    const { rows } = await c.query<{ r: HandleAvailability }>("SELECT core.handle_availability($1) AS r", [
+      input.handle,
+    ]);
+    const r = rows[0]?.r;
+    if (r === undefined) throw new Error("handle_availability returned nothing");
+    return r;
+  });
+}
+
+/**
+ * Of 1 to 12 candidate handles (made by the web server from a configured word list), those that
+ * are available to the caller, in the given order. Limited per account in the database.
+ */
+export async function filterAvailableHandles(
+  pool: Pool,
+  input: { authSessionId: string; candidates: readonly string[] },
+): Promise<string[]> {
+  return asWeb(pool, input.authSessionId, async (c) => {
+    const { rows } = await c.query<{ r: string[] }>("SELECT core.filter_available_handles($1::text[]) AS r", [
+      [...input.candidates],
+    ]);
+    const r = rows[0]?.r;
+    if (r === undefined) throw new Error("filter_available_handles returned nothing");
+    return r;
+  });
+}

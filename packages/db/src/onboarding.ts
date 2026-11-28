@@ -18,6 +18,13 @@ export interface OnboardingStatus {
   phoneRecorded: boolean;
   /** The account's unverified number was released to its confirmed owner: ask for a number again. */
   phoneReverifyRequired: boolean;
+  /** The account has a public handle. */
+  hasHandle: boolean;
+  /**
+   * The handle step is still to do: no handle and the account is not provisioned. An account that
+   * finished onboarding before handles were required is never "required" (migration 0140).
+   */
+  handleRequired: boolean;
   hasBirthdate: boolean;
   isAdult: boolean;
   provisioned: boolean;
@@ -45,6 +52,8 @@ export async function onboardingStatus(
       pin_set: boolean;
       phone_recorded: boolean;
       phone_reverify_required: boolean;
+      has_handle: boolean;
+      handle_required: boolean;
     }>("SELECT * FROM core.onboarding_status()");
     const r = rows[0];
     if (!r) throw new Error("onboarding_status returned nothing");
@@ -53,6 +62,8 @@ export async function onboardingStatus(
       phoneVerified: r.phone_verified,
       phoneRecorded: r.phone_recorded,
       phoneReverifyRequired: r.phone_reverify_required,
+      hasHandle: r.has_handle,
+      handleRequired: r.handle_required,
       hasBirthdate: r.has_birthdate,
       isAdult: r.is_adult,
       provisioned: r.provisioned,
@@ -110,4 +121,19 @@ export async function recordBirthdate(pool: Pool, input: RecordBirthdateInput): 
   );
   if (!status.isAdult) throw new DomainError("UNDERAGE", "DeluluMart accounts are for adults");
   return status;
+}
+
+/**
+ * The handle step (migration 0140): stores the actor's public handle while the account is not yet
+ * provisioned. HANDLE_TAKEN for a handle another account holds or a reserved name or look-alike
+ * (one answer; the web route asks the availability check first for the reason), VALIDATION_FAILED
+ * for a malformed one, PHONE_REQUIRED before the phone step, CONFLICT once the account is open.
+ */
+export async function recordHandle(
+  pool: Pool,
+  input: { authSessionId: string; handle: string },
+): Promise<OnboardingStatus> {
+  return asPay(pool, input.authSessionId, (c) =>
+    one<OnboardingStatus>(c, "SELECT core.record_handle($1) AS r", [input.handle]),
+  );
 }

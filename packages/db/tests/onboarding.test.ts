@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate } from "../src/migrate";
-import { onboardingStatus, recordBirthdate, recordPhoneVerified } from "../src/onboarding";
+import { onboardingStatus, recordBirthdate, recordHandle, recordPhoneVerified } from "../src/onboarding";
 import { provisionAccount as provisionAs } from "../src/provision";
 import {
   countRows,
@@ -13,6 +13,7 @@ import {
   stateOf,
   type TestDatabase,
   type TestProvisionInput,
+  testHandle,
   uuidv7,
 } from "./helpers";
 
@@ -32,6 +33,8 @@ const NOTHING = {
   phoneVerified: false,
   phoneRecorded: false,
   phoneReverifyRequired: false,
+  hasHandle: false,
+  handleRequired: false,
   hasBirthdate: false,
   isAdult: false,
   provisioned: false,
@@ -60,6 +63,8 @@ describe("onboarding (LLD §7.1): phone, birthdate, then provisioning", () => {
       phoneFingerprint: u.input.phoneFingerprint ?? Buffer.alloc(0),
       emailFingerprint: u.input.emailFingerprint,
     });
+  const handle = (u: { input: TestProvisionInput; authSessionId: string }) =>
+    recordHandle(pool, { authSessionId: u.authSessionId, handle: testHandle() });
   const birthdate = (u: { input: TestProvisionInput; authSessionId: string }, isAdult = true) =>
     recordBirthdate(pool, { authSessionId: u.authSessionId, birthdateEnc: u.input.birthdateEnc, isAdult });
   const provision = (u: { input: TestProvisionInput; authSessionId: string }) =>
@@ -80,12 +85,21 @@ describe("onboarding (LLD §7.1): phone, birthdate, then provisioning", () => {
       hasProfile: true,
       phoneVerified: true,
       phoneRecorded: true,
+      handleRequired: true, // 0140: the handle step follows the phone step
+    });
+    expect(await handle(u)).toEqual({
+      ...NOTHING,
+      hasProfile: true,
+      phoneVerified: true,
+      phoneRecorded: true,
+      hasHandle: true,
     });
     expect(await birthdate(u)).toEqual({
       ...NOTHING,
       hasProfile: true,
       phoneVerified: true,
       phoneRecorded: true,
+      hasHandle: true,
       hasBirthdate: true,
       isAdult: true,
     });
@@ -96,6 +110,8 @@ describe("onboarding (LLD §7.1): phone, birthdate, then provisioning", () => {
       phoneVerified: true,
       phoneRecorded: true,
       phoneReverifyRequired: false,
+      hasHandle: true,
+      handleRequired: false,
       hasBirthdate: true,
       isAdult: true,
       provisioned: true,
