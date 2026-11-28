@@ -40,6 +40,7 @@ import type {
   ReportCase,
   ReportReceipt,
   SavedProduct,
+  SellerAnalytics,
   StatementRow,
   Store,
   StoreBlock,
@@ -821,5 +822,35 @@ export function adminStatusView(s: AdminStatus) {
     needsReview: s.needsReview,
     openReportCases: s.openReportCases,
     openAppeals: s.openAppeals,
+  };
+}
+
+/** Seller analytics (migration 0120): whole days, suppressed cells carry null figures, no buyer. */
+export function sellerAnalyticsView(a: SellerAnalytics) {
+  const paiseOrNull = (v: bigint | null): string | null => (v === null ? null : paise(v));
+  return {
+    periodDays: a.periodDays,
+    from: a.from,
+    to: a.to,
+    timeZone: a.timeZone,
+    minCell: a.minCell,
+    coupons: a.coupons.map((c) => ({
+      couponId: c.couponId,
+      code: c.code,
+      kind: c.kind,
+      isPublic: c.isPublic,
+      status: c.status,
+      suppressed: c.suppressed,
+      redemptions: c.redemptions,
+      orders: c.orders,
+      discountGivenPaise: paiseOrNull(c.discountGivenPaise),
+      revenuePaise: paiseOrNull(c.revenuePaise),
+    })),
+    speedMix: a.speedMix.map((x) => ({
+      speed: x.speed,
+      suppressed: x.suppressed,
+      orders: x.orders,
+      revenuePaise: paiseOrNull(x.revenuePaise),
+    })),
   };
 }

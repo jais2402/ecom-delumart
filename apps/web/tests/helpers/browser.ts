@@ -115,7 +115,9 @@ export class Browser {
       status: response.status,
       headers: response.headers,
       text,
-      json: (text ? JSON.parse(text) : {}) as JsonView,
+      json: (text && /json/.test(response.headers.get("content-type") ?? "")
+        ? JSON.parse(text)
+        : {}) as JsonView,
     };
   }
 

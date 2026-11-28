@@ -546,7 +546,9 @@ describe("eighth security review: no application role reads an order's time-orde
         ],
         (_k, v) => (typeof v === "bigint" ? v.toString() : v),
       );
-    await plant(pool, (c) => c.query("UPDATE core.order_group SET created_at = created_at - interval '1 day'"));
+    await plant(pool, (c) =>
+      c.query("UPDATE core.order_group SET created_at = created_at - interval '1 day'"),
+    );
     const before = await reads();
     // the generated scan: every string in the answers
     const strings = [...before.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? "");

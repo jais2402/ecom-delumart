@@ -79,8 +79,9 @@ describe("US-45: seller analytics (migration 0120)", () => {
     const e = await myEarningsExport(pool, { ...as(s), days: 7 });
     expect(e.rows.every((r) => r.orders === 0)).toBe(true);
     expect((await myOrdersExport(pool, { ...as(s), days: 7 })).rows).toEqual([]);
-    const today = (await pool.query<{ d: string }>("SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS d"))
-      .rows[0]?.d;
+    const today = (
+      await pool.query<{ d: string }>("SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS d")
+    ).rows[0]?.d;
     expect(a.to < (today ?? "")).toBe(true);
   });
 

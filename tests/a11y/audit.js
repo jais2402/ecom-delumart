@@ -53,6 +53,7 @@ const pages = [
   { path: '/studio/overview', as: 'owner', operator: true },
   { path: '/studio/orders', as: 'owner', operator: true },
   { path: '/studio/earnings', as: 'owner', operator: true },
+  { path: '/studio/analytics', as: 'owner', operator: true },
   { path: '/studio/coupons', as: 'owner', operator: true },
   { path: '/studio/appeals', as: 'owner', operator: true },
   { path: '/console/moderation', as: 'admin', operator: true },

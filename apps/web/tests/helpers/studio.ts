@@ -173,3 +173,19 @@ export async function aMinuteLater(app: TestApp): Promise<void> {
     c.release();
   }
 }
+
+/** Moves every order a day back: orders reach a seller's analytics only once their local day is over. */
+export async function aDayLater(app: TestApp): Promise<void> {
+  const c = await app.db.pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query("SET LOCAL session_replication_role = replica");
+    await c.query("UPDATE core.order_group SET created_at = created_at - interval '1 day'");
+    await c.query("COMMIT");
+  } catch (error) {
+    await c.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    c.release();
+  }
+}

@@ -241,14 +241,20 @@ describe("seventh security review: no application role reads another person's us
     }
   });
   it("US-45 (seller analytics and exports, 0120): the owner's reads carry no user id of either seller or buyer", async () => {
-    await plant(pool, (x) => x.query("UPDATE core.order_group SET created_at = created_at - interval '1 day'"));
+    await plant(pool, (x) =>
+      x.query("UPDATE core.order_group SET created_at = created_at - interval '1 day'"),
+    );
     for (const [me, them] of [
       [a, b],
       [b, a],
     ] as const) {
       const input = { authSessionId: me.u.authSessionId, days: 30 };
       const text = JSON.stringify(
-        [await mySellerAnalytics(pool, input), await myEarningsExport(pool, input), await myOrdersExport(pool, input)],
+        [
+          await mySellerAnalytics(pool, input),
+          await myEarningsExport(pool, input),
+          await myOrdersExport(pool, input),
+        ],
         (_k, v) => (typeof v === "bigint" ? v.toString() : v),
       );
       expect(text).toContain("SO-"); // the fixture's orders are in the export (the scan is not vacuous)
