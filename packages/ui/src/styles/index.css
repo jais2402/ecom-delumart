@@ -57,6 +57,15 @@
   --shadow-overlay: var(--dd-shadow-overlay);
   --container-content: 1240px;
   --spacing-touch: 44px;
+  --animate-marquee: dd-marquee 45s linear infinite;
+  @keyframes dd-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
 }
 
 @layer base {
