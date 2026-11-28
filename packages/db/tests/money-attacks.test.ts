@@ -3278,12 +3278,15 @@ describe("money attacks (security review)", () => {
         // 0121: the shop team: the owner's commands (invite by handle, revoke, remove, assign a draft, decide a
         // price proposal), the invitee's answer and leaving (no money moves, no ledger table is written)
         "core.team_assign_draft(uuid,uuid)",
+        // 0123: the invitee declines and blocks a company's invitations, and lifts it
+        "core.team_block_inviter(uuid)",
         "core.team_decide_proposal(uuid,boolean)",
         "core.team_invite(text)",
         "core.team_leave()",
         "core.team_remove(uuid)",
         "core.team_respond(uuid,boolean)",
         "core.team_revoke_invite(uuid)",
+        "core.team_unblock_inviter(uuid)",
         "core.unblock_store(uuid)",
         "core.unsave_product(uuid)",
         "core.update_profile(text,jsonb,boolean)",

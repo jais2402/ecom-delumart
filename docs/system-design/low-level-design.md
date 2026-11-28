@@ -444,6 +444,8 @@ Every transaction that touches more than one of these acquires them strictly in 
 | 9 | `wallet` rows | Balances: buyer and all sellers |
 | 10 | `creator_entitlement`, `brand_entitlement`, relief counter | Progression |
 
+The shop team (migrations 0121 to 0123) takes the per-person advisory lock (`core.lock_actor('core.team', user)`) first, then the `company` row (#4), the company's `warehouse` rows (#5) and the `product` (#6) through `core.listing_lock`, and only then its own rows (`team_member`, `draft_assignment`, `price_proposal`), which are never held together with a higher class. Company registration takes the same per-person lock in its insert trigger, so accepting a place and registering a company cannot both succeed.
+
 Every such transaction starts with `SET LOCAL lock_timeout = '2s'; SET LOCAL statement_timeout = '5s';`. A timeout returns the retryable `BUSY` result; the client retries with the same idempotency key.
 
 ---

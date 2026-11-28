@@ -547,6 +547,18 @@ describe("eighth security review: no application role reads an order's time-orde
   it("US-45 (seller analytics and exports, 0120): the seller's new reads hold no order-side id, no sub-day time and no buyer, and do not tick at a sale", async () => {
     const as = { authSessionId: s.u.authSessionId };
     const p = asFixture(await publishListing(pool, s, { quantity: 4 }));
+    // a coupon exists (and has one redemption already, a day old) before the reads are taken
+    const coupon = await merchantCoupon(
+      pool,
+      { owner: s.u, companyId: s.companyId, warehouseId: s.warehouseId },
+      { percent: 10, publicCode: `GEN${Date.now().toString(36).toUpperCase()}` },
+    );
+    const pastBuyer = await user(pool);
+    await payFor(
+      pool,
+      pastBuyer,
+      await checkout(pool, pastBuyer, [p], { [s.companyId]: "STANDARD" }, coupon.code),
+    );
     const reads = async () =>
       JSON.stringify(
         [
@@ -569,8 +581,9 @@ describe("eighth security review: no application role reads an order's time-orde
     }
     expect(before).not.toContain(buyer.userId);
     // a purchase now (today) changes none of it: the period ends at the last local midnight
+    // (a purchase WITH the coupon too: neither a coupon's discount nor its counts tick, B1 of the review)
     const b = await user(pool);
-    await payFor(pool, b, await checkout(pool, b, [p], { [s.companyId]: "STANDARD" }));
+    await payFor(pool, b, await checkout(pool, b, [p], { [s.companyId]: "STANDARD" }, coupon.code));
     expect(await reads()).toBe(before);
     expect(await reconcile(pool)).toEqual(CLEAN);
   });

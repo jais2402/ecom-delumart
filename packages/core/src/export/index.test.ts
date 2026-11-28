@@ -46,6 +46,14 @@ describe("US-45: seller CSV exports", () => {
     );
   });
 
+  it("US-45: a negative amount is a number, not a text cell: no apostrophe is added", () => {
+    expect(csvCell({ paise: -500n })).toBe("-5.00");
+    expect(csvCell({ paise: 12_345n })).toBe("123.45");
+    expect(toCsv(["net"], [[{ paise: -500n }]])).toBe("net\r\n-5.00\r\n");
+    // the same text as a string is still neutralised
+    expect(csvCell("-5.00")).toBe("'-5.00");
+  });
+
   it("writes numbers and bigints as they are and null as an empty cell", () => {
     expect(csvCell(12)).toBe("12");
     expect(csvCell(12n)).toBe("12");

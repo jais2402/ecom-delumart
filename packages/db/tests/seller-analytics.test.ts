@@ -211,6 +211,41 @@ describe("US-45: seller analytics (migration 0120)", () => {
       for (const r of theirs.rows) expect(refs.has(r.orderRef)).toBe(false);
     });
 
+    it("US-45 (review B1): buying with a coupon today changes nothing in the analytics: the whole answer is byte-identical", async () => {
+      const read = async () =>
+        JSON.stringify(await mySellerAnalytics(pool, { ...as(s), days: 30 }), (_k, v) =>
+          typeof v === "bigint" ? v.toString() : v,
+        );
+      const p4 = asFixture(await publishListing(pool, s, { quantity: 4 }));
+      const before = await read();
+      const late = await user(pool);
+      await payFor(pool, late, await checkout(pool, late, [p4], { [s.companyId]: "STANDARD" }, c7.code));
+      expect(await read()).toBe(before);
+      expect(await reconcile(pool)).toEqual(CLEAN);
+    });
+
+    it("US-45 (review B1): a coupon with no order in the period but a redemption outside it shows discount 0, not what it gave then", async () => {
+      const old = await merchantCoupon(pool, shop(s), { percent: 50 });
+      const p5 = asFixture(await publishListing(pool, s, { quantity: 4 }));
+      const b = await user(pool);
+      await payFor(pool, b, await checkout(pool, b, [p5], { [s.companyId]: "STANDARD" }, old.code));
+      await plant(pool, (c) =>
+        c.query(
+          `UPDATE core.order_group SET created_at = created_at - interval '10 days'
+            WHERE id IN (SELECT order_group_id FROM core.coupon_redemption WHERE coupon_id = $1)`,
+          [old.id],
+        ),
+      );
+      const a = await mySellerAnalytics(pool, { ...as(s), days: 7 });
+      expect(a.coupons.find((x) => x.couponId === old.id)).toMatchObject({
+        suppressed: false,
+        redemptions: 0,
+        orders: 0,
+        discountGivenPaise: 0n,
+        revenuePaise: 0n,
+      });
+    });
+
     it("US-45: the export row limit comes from configuration and flags truncation", async () => {
       // the limit is clamped to at least 100 rows, so 15 orders are never truncated; a configured
       // value below the floor does not shrink it

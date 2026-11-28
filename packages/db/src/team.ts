@@ -1,5 +1,5 @@
 /**
- * The shop team (migrations 0121, 0122; decisions.md #21): the owner invites a person by public handle,
+ * The shop team (migrations 0121, 0122; decisions.md #24): the owner invites a person by public handle,
  * the invitee accepts or declines, the owner removes a worker, assigns drafts and decides price
  * proposals; a worker sees only their assigned drafts and proposes prices. Each call runs as app_web
  * for the caller's sign-in session; the database derives who the caller is and what they may do. No
@@ -32,7 +32,8 @@ export type TeamAuditAction =
   | "PRICE_PROPOSED"
   | "PRICE_WITHDRAWN"
   | "PRICE_APPROVED"
-  | "PRICE_REJECTED";
+  | "PRICE_REJECTED"
+  | "PRICE_SUPERSEDED";
 
 export interface TeamView {
   limits: { maxMembers: number; seatsUsed: number; inviteTtlDays: number };
@@ -131,15 +132,26 @@ export async function myTeam(pool: Pool, input: Session): Promise<TeamView> {
   };
 }
 
-/** Invites a person by their public handle (3-24 of a-z, 0-9, hyphen). Anyone who cannot be invited is NOT_FOUND. */
+/**
+ * Invites a person by their public handle (3-24 of a-z, 0-9, hyphen). The answer is the same whether or not the
+ * person can be invited (decisions.md #24): a person who cannot be is a silent no-op that shows in the owner's
+ * waiting list like any other. `memberId` is that waiting entry (withdraw it with revokeInvitation).
+ */
 export async function inviteWorker(
   pool: Pool,
   input: Session & { handle: string },
 ): Promise<{ memberId: string; expiresAt: Date }> {
-  const r = await asWeb(pool, input.authSessionId, (c) =>
-    one<Json>(c, "SELECT core.team_invite($1) AS r", [input.handle]),
-  );
-  return { memberId: String(r.memberId), expiresAt: date(r.expiresAt) };
+  return asWeb(pool, input.authSessionId, async (c) => {
+    const r = await one<Json>(c, "SELECT core.team_invite($1) AS r", [input.handle]);
+    const t = await one<{ pending: { memberId: string; handle: string | null }[] }>(
+      c,
+      "SELECT core.my_team() AS r",
+      [],
+    );
+    const wanted = input.handle.trim().toLowerCase();
+    const entry = t.pending.find((p) => (p.handle ?? "").toLowerCase() === wanted);
+    return { memberId: String(entry?.memberId ?? ""), expiresAt: date(r.expiresAt) };
+  });
 }
 
 export async function revokeInvitation(pool: Pool, input: Session & { memberId: string }): Promise<void> {
@@ -195,6 +207,8 @@ export interface Invitations {
     expiresAt: Date;
   }[];
   membership: { memberId: string; storeName: string; storeHandle: string | null; since: Date } | null;
+  /** Companies whose invitations this person blocked. */
+  blocked: { companyId: string; storeName: string; storeHandle: string | null }[];
 }
 
 /** The signed-in person's waiting invitations and current place on a team. */
@@ -219,7 +233,27 @@ export async function myTeamInvitations(pool: Pool, input: Session): Promise<Inv
           since: date(m.since),
         }
       : null,
+    blocked: (r.blocked as Json[]).map((b) => ({
+      companyId: String(b.companyId),
+      storeName: String(b.storeName),
+      storeHandle: textOrNull(b.storeHandle),
+    })),
   };
+}
+
+/** Declines an invitation and blocks later invitations from that company. */
+export async function blockInviter(pool: Pool, input: Session & { inviteId: string }): Promise<void> {
+  requireUuid(input.inviteId, "inviteId");
+  await asWeb(pool, input.authSessionId, (c) =>
+    one<Json>(c, "SELECT core.team_block_inviter($1) AS r", [input.inviteId]),
+  );
+}
+
+export async function unblockInviter(pool: Pool, input: Session & { companyId: string }): Promise<void> {
+  requireUuid(input.companyId, "companyId");
+  await asWeb(pool, input.authSessionId, (c) =>
+    one<Json>(c, "SELECT core.team_unblock_inviter($1) AS r", [input.companyId]),
+  );
 }
 
 export type InvitationOutcome = "ACTIVE" | "DECLINED" | "EXPIRED";

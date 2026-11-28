@@ -43,6 +43,34 @@ export function TeamPanel() {
     }
   }
 
+  async function blockInviter(inviteId: string) {
+    setBusy(`block${inviteId}`);
+    setMessage(null);
+    try {
+      await api(`/api/v1/me/team/invitations/${inviteId}/block`, { method: "POST" });
+      setMessage({ tone: "success", text: "You declined and blocked invitations from that shop." });
+      loaded.reload();
+    } catch (e) {
+      setMessage({ tone: "danger", text: teamErrorText(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function unblock(companyId: string) {
+    setBusy(`unblock${companyId}`);
+    setMessage(null);
+    try {
+      await api(`/api/v1/me/team/blocks/${companyId}`, { method: "DELETE" });
+      setMessage({ tone: "success", text: "Invitations from that shop can reach you again." });
+      loaded.reload();
+    } catch (e) {
+      setMessage({ tone: "danger", text: teamErrorText(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function leave() {
     setBusy("leave");
     setMessage(null);
@@ -136,11 +164,44 @@ export function TeamPanel() {
                     >
                       Decline
                     </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={busy !== null}
+                      aria-label={`Decline and block invitations from ${i.storeName}`}
+                      onClick={() => void blockInviter(i.inviteId)}
+                    >
+                      Decline and block
+                    </Button>
                   </span>
                 </li>
               ))}
             </ul>
           )}
+          {loaded.data.blocked.length > 0 ? (
+            <>
+              <Heading level={2} size="sm" id="tp-blocked">
+                Shops whose invitations you blocked
+              </Heading>
+              <ul aria-labelledby="tp-blocked" className="flex list-none flex-col gap-2 p-0">
+                {loaded.data.blocked.map((b) => (
+                  <li
+                    key={b.companyId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-3"
+                  >
+                    <span className="break-words">{b.storeName}</span>
+                    <Button
+                      variant="secondary"
+                      loading={busy === `unblock${b.companyId}`}
+                      aria-label={`Allow invitations from ${b.storeName} again`}
+                      onClick={() => void unblock(b.companyId)}
+                    >
+                      Allow again
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </section>
       ) : null}
     </div>

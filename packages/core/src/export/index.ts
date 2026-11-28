@@ -1,10 +1,15 @@
 /**
- * CSV for the seller's exports (decisions.md #20). Pure functions: rows in, text out.
+ * CSV for the seller's exports (decisions.md #23). Pure functions: rows in, text out.
  * Money is written as exact decimal rupees from integer paise (no floats); text cells that a
  * spreadsheet would read as a formula are neutralised (OWASP "CSV injection").
  */
 
-export type CsvCell = string | number | bigint | null;
+/** An amount of money in integer paise: written as decimal rupees through the numeric path (never a text cell). */
+export interface CsvMoney {
+  readonly paise: bigint;
+}
+
+export type CsvCell = string | number | bigint | CsvMoney | null;
 
 /** Integer paise as `rupees.paise` with two digits, e.g. 15000n -> "150.00". */
 export function paiseDecimal(paise: bigint): string {
@@ -19,6 +24,7 @@ export function paiseDecimal(paise: bigint): string {
 export function csvCell(value: CsvCell): string {
   if (value === null) return "";
   if (typeof value === "number" || typeof value === "bigint") return value.toString();
+  if (typeof value === "object") return paiseDecimal(value.paise); // "-5.00" stays a number, never "'-5.00"
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }

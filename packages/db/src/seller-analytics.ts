@@ -1,5 +1,5 @@
 /**
- * Seller analytics and exports (migration 0120, decisions.md #20): coupon performance and the
+ * Seller analytics and exports (migration 0120, decisions.md #23): coupon performance and the
  * delivery-speed mix of the last complete days, and the rows behind the earnings and orders CSVs,
  * for the signed-in OWNER of a company (a worker gets COMPANY_FEE_REQUIRED, as for every other
  * owner read). Whole days only, no buyer identity, cells below the minimum size suppressed in the

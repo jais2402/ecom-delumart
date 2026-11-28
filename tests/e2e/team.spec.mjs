@@ -254,10 +254,14 @@ try {
       .getByRole("region", { name: "Invitations waiting for an answer" })
       .getByText(WORKER_HANDLE)
       .waitFor();
-    // an unknown handle is refused without saying why
-    await owner.getByRole("textbox", { name: /Public handle/ }).fill(`nobody-${letters(5)}`);
+    // an unknown handle gets the very same answer (it reaches no one)
+    const ghost = `nobody-${letters(5)}`;
+    await owner.getByRole("textbox", { name: /Public handle/ }).fill(ghost);
     await owner.getByRole("button", { name: "Send invitation" }).click();
-    await owner.getByText(/no one with that handle who can be invited/).waitFor();
+    await owner.getByText(`Invitation sent to ${ghost}`).waitFor();
+    await owner.getByRole("button", { name: `Withdraw the invitation to ${ghost}` }).click();
+    await owner.getByRole("button", { name: "Withdraw", exact: true }).last().click();
+    await owner.getByText(`The invitation to ${ghost} was withdrawn.`).waitFor();
     await shot(owner, "01-team-invited");
     await noOverflowAt320(owner, "/studio/team");
   });

@@ -10,12 +10,20 @@ import {
   setZapHub,
   submitProduct,
 } from "../src/listing";
-import { createCoupon, myCoupons, myEarnings, myInventory, mySellerOrders } from "../src/merchant";
+import {
+  createCoupon,
+  myBrandProgress,
+  myCoupons,
+  myEarnings,
+  myInventory,
+  mySellerOrders,
+} from "../src/merchant";
 import { updateProfile } from "../src/profile";
-import { createReport } from "../src/safety";
+import { blockStore, createReport, unblockStore } from "../src/safety";
 import { myEarningsExport, myOrdersExport, mySellerAnalytics } from "../src/seller-analytics";
 import {
   assignDraft,
+  blockInviter,
   decideProposal,
   inviteWorker,
   leaveTeam,
@@ -25,10 +33,12 @@ import {
   removeWorker,
   respondToInvitation,
   revokeInvitation,
+  unblockInviter,
   withdrawProposal,
   workerDrafts,
 } from "../src/team";
 import {
+  aMinuteLater,
   CLEAN,
   checkout,
   codeOf,
@@ -42,6 +52,7 @@ import {
 } from "./checkout-fixtures";
 import {
   asActor,
+  become,
   createTestDatabase,
   plant,
   sqlState,
@@ -124,6 +135,9 @@ describe("US-45: the shop team (migrations 0121, 0122)", () => {
     w2 = await user(pool);
     stranger = await user(pool);
     for (const u of [w1, w2, stranger]) await withHandle(u);
+    // every invitation attempt counts toward the daily limit (0123); the file sends many
+    await setConfig("team_invites_per_day", 500);
+    await setConfig("team_decline_cooldown_days", 0); // the cooldown has its own test
     live = asFixture(await publishListing(pool, s, { quantity: 20 }));
     draftA = await draft(s, { quantity: 4 });
     draftB = await draft(s, { quantity: 2 });
@@ -190,36 +204,97 @@ describe("US-45: the shop team (migrations 0121, 0122)", () => {
       ).toBe("NOT_FOUND");
     });
 
-    it("US-45: whoever cannot be invited gets the same answer: unknown handle, yourself, a company owner, a person already on a team, a suspended account", async () => {
-      const answers = new Set<string>();
-      const tryInvite = async (handle: string) => {
-        try {
-          await inviteWorker(pool, { ...as(s), handle });
-          return "invited";
-        } catch (error) {
-          const e = error as { code?: string; message?: string };
-          answers.add(`${e.code}|${e.message}`);
-          return e.code ?? "?";
-        }
-      };
+    it("US-45: the answer to an invitation is the same for every handle: anyone who cannot be invited is a silent no-op", async () => {
+      await setConfig("team_max_members", 25); // room for every case at once
       const ownerHandle = await withHandle(other.u);
       const suspended = await user(pool);
       const suspendedHandle = await withHandle(suspended);
       await pool.query("UPDATE core.user_profile SET status = 'SUSPENDED' WHERE id = $1", [suspended.userId]);
       const selfHandle = await withHandle(s.u);
-      expect(await tryInvite(`nobody-${letters(6)}`)).toBe("NOT_FOUND");
-      expect(await tryInvite(selfHandle)).toBe("NOT_FOUND");
-      expect(await tryInvite(ownerHandle)).toBe("NOT_FOUND");
-      expect(await tryInvite(suspendedHandle)).toBe("NOT_FOUND");
-      // w1 already works for s: on another team they are the same NOT_FOUND
-      expect(await codeOf(inviteWorker(pool, { ...as(other), handle: handles.get(w1.userId) ?? "" }))).toBe(
-        "NOT_FOUND",
+      const fresh = await user(pool);
+      const freshHandle = await withHandle(fresh);
+      const cases = [
+        `nobody-${letters(6)}`, // no such handle
+        selfHandle, // the owner
+        ownerHandle, // a company owner
+        suspendedHandle, // a suspended account
+      ];
+      const shape = (r: { expiresAt: Date; memberId: string }) => ({
+        keys: Object.keys(r).sort(),
+        hasId: r.memberId.length > 0,
+        ttlDays: Math.round((r.expiresAt.getTime() - Date.now()) / 86_400_000),
+      });
+      const real = shape(await inviteWorker(pool, { ...as(s), handle: freshHandle }));
+      for (const handle of cases)
+        expect(shape(await inviteWorker(pool, { ...as(s), handle })), handle).toEqual(real);
+      // a person already on ANOTHER team looks the same
+      expect(shape(await inviteWorker(pool, { ...as(other), handle: handles.get(w1.userId) ?? "" }))).toEqual(
+        real,
       );
-      expect(answers.size).toBe(1);
+      // they all wait in the owner's list; only the real invitation reaches anyone
+      const pending = (await myTeam(pool, as(s))).pending;
+      expect(pending.map((p) => p.handle)).toEqual(expect.arrayContaining([...cases, freshHandle]));
+      expect((await myTeamInvitations(pool, as(fresh))).invitations).toHaveLength(1);
+      for (const who of [suspended, other.u])
+        expect((await myTeamInvitations(pool, as(who))).invitations).toEqual([]);
+      expect((await myTeamInvitations(pool, as(w1))).invitations).toEqual([]);
+      // they take seats and every attempt counts toward the daily limit, like a real one
+      expect((await myTeam(pool, as(s))).limits.seatsUsed).toBe(1 + pending.length);
+      // withdrawing a silent one works the same as a real one; the audit shows the typed handle for both
+      for (const p of pending) await revokeInvitation(pool, { ...as(s), memberId: p.memberId });
+      await revokeInvitation(pool, {
+        ...as(other),
+        memberId: (await myTeam(pool, as(other))).pending[0]?.memberId ?? "",
+      });
+      const audit = (await myTeam(pool, as(s))).audit.filter((a) => a.action === "INVITED");
+      expect(audit.map((a) => a.memberHandle)).toEqual(expect.arrayContaining([...cases, freshHandle]));
+      await setConfig("team_max_members", null);
       // malformed handles are refused on shape, and an email or phone is not a handle
       for (const bad of ["a", "UPPER_case", "x@y.example", "+919800000000", "", "a".repeat(25)]) {
         expect(await codeOf(inviteWorker(pool, { ...as(s), handle: bad }))).toBe("VALIDATION_FAILED");
       }
+    });
+
+    it("US-45: a person who declined cannot be invited again within the cooldown, and one who blocked a company is never reached by it", async () => {
+      const x = await user(pool);
+      const hx = await withHandle(x);
+      await setConfig("team_decline_cooldown_days", 7);
+      const first = await inviteWorker(pool, { ...as(s), handle: hx });
+      await respondToInvitation(pool, { ...as(x), inviteId: first.memberId, accept: false });
+      const second = await inviteWorker(pool, { ...as(s), handle: hx }); // looks sent
+      expect(second.memberId).not.toBe("");
+      expect((await myTeamInvitations(pool, as(x))).invitations).toEqual([]);
+      await revokeInvitation(pool, { ...as(s), memberId: second.memberId });
+      // the cooldown comes from configuration: with none, the invitation reaches them again
+      await setConfig("team_decline_cooldown_days", 0);
+      try {
+        const third = await inviteWorker(pool, { ...as(s), handle: hx });
+        expect((await myTeamInvitations(pool, as(x))).invitations.map((i) => i.inviteId)).toEqual([
+          third.memberId,
+        ]);
+        // declining AND blocking: nothing reaches them afterwards, whatever the cooldown
+        await blockInviter(pool, { ...as(x), inviteId: third.memberId });
+        expect((await myTeamInvitations(pool, as(x))).blocked.map((b) => b.storeHandle)).toEqual([s.handle]);
+        const fourth = await inviteWorker(pool, { ...as(s), handle: hx });
+        expect(fourth.memberId).not.toBe("");
+        expect((await myTeamInvitations(pool, as(x))).invitations).toEqual([]);
+        await revokeInvitation(pool, { ...as(s), memberId: fourth.memberId });
+        await unblockInviter(pool, {
+          ...as(x),
+          companyId: (await myTeamInvitations(pool, as(x))).blocked[0]?.companyId ?? "",
+        });
+        const fifth = await inviteWorker(pool, { ...as(s), handle: hx });
+        expect((await myTeamInvitations(pool, as(x))).invitations.map((i) => i.inviteId)).toEqual([
+          fifth.memberId,
+        ]);
+        await revokeInvitation(pool, { ...as(s), memberId: fifth.memberId });
+      } finally {
+        await setConfig("team_decline_cooldown_days", 0);
+      }
+      // nobody else can block through someone's invitation
+      expect(await codeOf(blockInviter(pool, { ...as(stranger), inviteId: first.memberId }))).toBe(
+        "NOT_FOUND",
+      );
     });
 
     it("US-45: only the owner invites: a worker, a stranger and another company's owner cannot invite for this company", async () => {
@@ -800,6 +875,8 @@ describe("US-45: the shop team (migrations 0121, 0122)", () => {
       }
       // the functions a worker is meant to call (on their own work): everything else must refuse or be empty
       const WORKER_OWN = new Set([
+        "team_block_inviter",
+        "team_unblock_inviter",
         "worker_propose_price",
         "worker_withdraw_proposal",
         "worker_drafts",
@@ -1023,14 +1100,26 @@ describe("US-45: the shop team (migrations 0121, 0122)", () => {
       await removeWorker(pool, { ...as(s), memberId: inv.memberId });
     });
 
-    it("US-41: a worker cannot review the company's product, nor report it, nor count towards its brand buyers; the party list names owner, workers and former workers", async () => {
+    it("US-41: a worker cannot review the company's product, nor count towards its brand buyers; the owner list names owner, workers and former workers", async () => {
       const { rows } = await pool.query<{ ids: string[] }>("SELECT core.company_party_ids($1) AS ids", [
         s.companyId,
       ]);
       const ids = rows[0]?.ids ?? [];
-      expect(ids).toEqual(expect.arrayContaining([s.u.userId, current.userId, former.userId]));
-      expect(ids).not.toContain(invitee.userId);
-      expect(ids).not.toContain(stranger.userId);
+      // company_party_ids names the OWNER (reports, blocks, brand progress); is_company_party is the team-wide rule
+      expect(ids).toEqual([s.u.userId]);
+      for (const [who, expected] of [
+        [s.u, true],
+        [current, true],
+        [former, true],
+        [invitee, false],
+        [stranger, false],
+      ] as const) {
+        const { rows: q } = await pool.query<{ p: boolean }>("SELECT core.is_company_party($1, $2) AS p", [
+          s.companyId,
+          who.userId,
+        ]);
+        expect(q[0]?.p, who.userId).toBe(expected);
+      }
       for (const who of [current, former, s.u]) {
         const { rows: r } = await pool.query<{ why: string | null }>(
           "SELECT core.review_ineligibility($1, $2) AS why",
@@ -1038,27 +1127,211 @@ describe("US-45: the shop team (migrations 0121, 0122)", () => {
         );
         expect(r[0]?.why, who.userId).toBe("SELLER");
       }
+      // reports name the owner only (review M1): the owner cannot report their own product
       expect(
         await codeOf(
-          createReport(pool, {
-            ...as(current),
-            targetType: "PRODUCT",
-            targetId: product.id,
-            reason: "OTHER",
-          }),
-        ),
-      ).not.toBe("ok");
-      expect(
-        await codeOf(
-          createReport(pool, { ...as(former), targetType: "PRODUCT", targetId: product.id, reason: "OTHER" }),
+          createReport(pool, { ...as(s), targetType: "PRODUCT", targetId: product.id, reason: "OTHER" }),
         ),
       ).not.toBe("ok");
     });
 
     it("US-41: a person cannot be invited once they own a company, and a worker cannot register one", async () => {
-      expect(await codeOf(inviteWorker(pool, { ...as(s), handle: handles.get(other.u.userId) ?? "" }))).toBe(
-        "NOT_FOUND",
+      const sent = await inviteWorker(pool, { ...as(s), handle: handles.get(other.u.userId) ?? "" });
+      expect(sent.memberId).not.toBe("");
+      expect((await myTeamInvitations(pool, as(other.u))).invitations).toEqual([]);
+      await revokeInvitation(pool, { ...as(s), memberId: sent.memberId });
+    });
+  });
+
+  // ------------------------------------------------------------------ review fixes (migration 0123)
+  describe("review fixes (0123)", () => {
+    beforeAll(async () => {
+      await setConfig("team_max_members", 25); // the earlier sections leave people on the team
+    });
+    afterAll(async () => {
+      await setConfig("team_max_members", null);
+    });
+
+    it("M1: a worker's block of a store does not stop that store's owner buying from the worker's company; blocks and reports still name the owner only", async () => {
+      const blocker = await user(pool);
+      await withHandle(blocker);
+      const id = await join(s, blocker);
+      const product = asFixture(await publishListing(pool, s, { quantity: 3 }));
+      // the worker blocks the other company (whose owner will buy from s)
+      await blockStore(pool, { ...as(blocker), companyId: other.companyId });
+      const { rows } = await pool.query<{ ids: string[]; owner: string[]; blocked: boolean }>(
+        `SELECT core.company_party_ids($1) AS ids, core.company_owner_ids($1) AS owner,
+                core.purchase_blocked($2, $1) AS blocked`,
+        [s.companyId, other.u.userId],
       );
+      expect(rows[0]?.ids).toEqual([s.u.userId]);
+      expect(rows[0]?.owner).toEqual([s.u.userId]);
+      expect(rows[0]?.blocked).toBe(false);
+      expect(
+        await payFor(pool, other.u, await checkout(pool, other.u, [product], standard(shop(s)))),
+      ).toBeTruthy();
+      // the owner's own block still stops it, as before
+      await blockStore(pool, { ...as(s), companyId: other.companyId });
+      expect(
+        await codeOf(
+          checkout(
+            pool,
+            other.u,
+            [asFixture(await publishListing(pool, s, { quantity: 2 }))],
+            standard(shop(s)),
+          ),
+        ),
+      ).toBe("PRODUCT_UNAVAILABLE");
+      await unblockStore(pool, { ...as(s), companyId: other.companyId });
+      await removeWorker(pool, { ...as(s), memberId: id });
+    });
+
+    it("M2: joining a team changes no brand-progress figure: the person's earlier purchases keep counting", async () => {
+      const early = await user(pool);
+      await withHandle(early);
+      const product = asFixture(await publishListing(pool, s, { quantity: 3 }));
+      await pool.query("UPDATE core.user_profile SET created_at = now() - interval '3 days' WHERE id = $1", [
+        early.userId,
+      ]);
+      await payFor(pool, early, await checkout(pool, early, [product], standard(shop(s))));
+      await aMinuteLater(pool);
+      const before = await myBrandProgress(pool, as(s));
+      expect(before.qualifyingGrossPaise).toBeGreaterThan(0n);
+      const id = await join(s, early);
+      const after = await myBrandProgress(pool, as(s));
+      expect(after).toEqual(before);
+      await leaveTeam(pool, as(early));
+      expect(await myBrandProgress(pool, as(s))).toEqual(before);
+      expect(id).not.toBe("");
+    });
+
+    it("M3: every attempt counts toward the daily invitation limit, even one that cannot take effect", async () => {
+      await setConfig("team_invites_per_day", 1_000);
+      try {
+        const used = Number(
+          (
+            await pool.query<{ n: string }>(
+              `SELECT (SELECT count(*) FROM core.team_member WHERE company_id = $1 AND invited_at > now() - interval '1 day')
+                  + (SELECT count(*) FROM core.team_invite_noop WHERE company_id = $1 AND created_at > now() - interval '1 day') AS n`,
+              [s.companyId],
+            )
+          ).rows[0]?.n,
+        );
+        await setConfig("team_invites_per_day", used + 2);
+        await setConfig("team_max_members", 25);
+        const a = await inviteWorker(pool, { ...as(s), handle: `ghost-${letters(5)}` });
+        const b = await inviteWorker(pool, { ...as(s), handle: `ghost-${letters(5)}` });
+        expect(await codeOf(inviteWorker(pool, { ...as(s), handle: `ghost-${letters(5)}` }))).toBe(
+          "RATE_LIMITED",
+        );
+        for (const x of [a, b]) await revokeInvitation(pool, { ...as(s), memberId: x.memberId });
+      } finally {
+        await setConfig("team_invites_per_day", 500);
+        await setConfig("team_max_members", 25);
+      }
+    });
+
+    it("M4: accepting a place and registering a company cannot both succeed for one person, in either order", async () => {
+      const racers: TestUser[] = [];
+      for (let i = 0; i < 2; i++) {
+        const r = await user(pool);
+        await withHandle(r);
+        racers.push(r);
+      }
+      const [a, b] = racers as [TestUser, TestUser];
+      const insertCompany = (c: pg.PoolClient, owner: TestUser) =>
+        c.query("INSERT INTO core.company (id, owner_user_id, name) VALUES ($1, $2, 'Racing Co')", [
+          uuidv7(),
+          owner.userId,
+        ]);
+      const accept = async (c: pg.PoolClient, who: TestUser, inviteId: string) => {
+        await become(c, { role: "app_web", userId: who.userId });
+        await c.query("SELECT core.team_respond($1, true)", [inviteId]);
+      };
+      const stillWaiting = async (p: Promise<unknown>) => {
+        let settled = false;
+        void p.then(
+          () => {
+            settled = true;
+          },
+          () => {
+            settled = true;
+          },
+        );
+        await new Promise((r) => setTimeout(r, 400));
+        return !settled;
+      };
+
+      // 1. the acceptance first: the registration waits for it, then sees it and refuses
+      const inviteA = (await inviteWorker(pool, { ...as(s), handle: handles.get(a.userId) ?? "" })).memberId;
+      const t1 = await pool.connect();
+      const t2 = await pool.connect();
+      try {
+        await t1.query("BEGIN");
+        await accept(t1, a, inviteA);
+        await t2.query("BEGIN");
+        const reg = insertCompany(t2, a);
+        expect(await stillWaiting(reg)).toBe(true);
+        await t1.query("COMMIT");
+        await expect(reg).rejects.toMatchObject({ code: "DM001" });
+      } finally {
+        await t2.query("ROLLBACK").catch(() => undefined);
+        t1.release();
+        t2.release();
+      }
+      expect((await myTeam(pool, as(s))).members.map((m) => m.handle)).toContain(handles.get(a.userId));
+
+      // 2. the registration first: the acceptance waits for it, then sees an owner and refuses
+      const inviteB = (await inviteWorker(pool, { ...as(s), handle: handles.get(b.userId) ?? "" })).memberId;
+      const u1 = await pool.connect();
+      const u2 = await pool.connect();
+      try {
+        await u1.query("BEGIN");
+        await insertCompany(u1, b);
+        await u2.query("BEGIN");
+        const acc = accept(u2, b, inviteB);
+        expect(await stillWaiting(acc)).toBe(true);
+        await u1.query("COMMIT");
+        await expect(acc).rejects.toMatchObject({ code: "DM001" });
+      } finally {
+        await u2.query("ROLLBACK").catch(() => undefined);
+        u1.release();
+        u2.release();
+      }
+      const owners = await pool.query<{ n: string }>(
+        "SELECT count(*) AS n FROM core.team_member m JOIN core.company c ON c.owner_user_id = m.user_id WHERE m.state = 'ACTIVE'",
+      );
+      expect(owners.rows[0]?.n).toBe("0");
+      await removeWorker(pool, { ...as(s), memberId: inviteA });
+      await revokeInvitation(pool, { ...as(s), memberId: inviteB });
+    });
+
+    it("M6: a proposal that could not be applied (the draft was submitted) is audited as PRICE_SUPERSEDED, with an outbox event", async () => {
+      const x = await user(pool);
+      await withHandle(x);
+      const id = await join(s, x);
+      const d = await draft(s, { quantity: 2 });
+      await assignDraft(pool, { ...as(s), productId: d, memberId: id });
+      const pending = await proposePrice(pool, { ...as(x), productId: d, pricePaise: 640n * RUPEE });
+      await submitProduct(pool, { ...as(s), productId: d });
+      expect(
+        await decideProposal(pool, { ...as(s), proposalId: pending.proposalId, approve: true }),
+      ).toMatchObject({ state: "SUPERSEDED" });
+      expect((await myTeam(pool, as(s))).audit.map((a) => a.action)).toContain("PRICE_SUPERSEDED");
+      const { rows } = await pool.query<{ n: string }>(
+        "SELECT count(*) AS n FROM audit.outbox WHERE type = 'team_price_superseded'",
+      );
+      expect(Number(rows[0]?.n)).toBeGreaterThanOrEqual(1);
+      await removeWorker(pool, { ...as(s), memberId: id });
+    });
+
+    it("M6: every team function runs under a statement timeout", async () => {
+      const { rows } = await pool.query<{ f: string }>(
+        `SELECT p.oid::regprocedure::text AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'core' AND p.prosecdef AND p.proname ~ '^(team_(invite|revoke_invite|remove|assign_draft|decide_proposal|respond|leave|block_inviter|unblock_inviter)|worker_propose_price|worker_withdraw_proposal)$'
+            AND NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c = 'statement_timeout=5s')`,
+      );
+      expect(rows).toEqual([]);
     });
   });
 

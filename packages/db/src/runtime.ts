@@ -397,6 +397,7 @@ export {
 export { type SessionActor, sessionActor } from "./session-actor";
 export {
   assignDraft,
+  blockInviter,
   decideProposal,
   type InvitationOutcome,
   type Invitations,
@@ -411,6 +412,7 @@ export {
   revokeInvitation,
   type TeamAuditAction,
   type TeamView,
+  unblockInviter,
   type WorkerDraft,
   type WorkerView,
   withdrawProposal,

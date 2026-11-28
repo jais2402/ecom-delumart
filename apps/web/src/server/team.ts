@@ -95,6 +95,7 @@ export function invitationsView(i: Invitations) {
           since: iso(i.membership.since),
         }
       : null,
+    blocked: i.blocked,
   };
 }
 

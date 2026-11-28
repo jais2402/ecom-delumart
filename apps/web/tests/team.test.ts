@@ -21,7 +21,7 @@ import { arr, Browser, type CallResult, str } from "./helpers/browser";
 import { player, R } from "./helpers/flows";
 import { draftBody, publishedListing, type Seller, seller, userIdOf } from "./helpers/studio";
 
-/** The shop team through the routes (migrations 0121, 0122; decisions.md #21): US-45, US-41. */
+/** The shop team through the routes (migrations 0121, 0122; decisions.md #24): US-45, US-41. */
 let app: TestApp;
 let owner: Seller;
 let stranger: Browser;
@@ -59,6 +59,8 @@ const decide = (b: Browser, id: string, approve: boolean) =>
   b.call(proposals.POST, "POST", `/api/v1/studio/team/proposals/${id}`, { ...p(id), body: { approve } });
 const assign = (b: Browser, id: string, memberId: string | null) =>
   b.call(assignment.PUT, "PUT", `/api/v1/studio/products/${id}/assignment`, { ...p(id), body: { memberId } });
+const b2 = (b: Browser, id: string) =>
+  b.call(invitation.DELETE, "DELETE", `/api/v1/studio/team/invitations/${id}`, p(id));
 const removeMember = (b: Browser, id: string) =>
   b.call(member.DELETE, "DELETE", `/api/v1/studio/team/members/${id}`, p(id));
 
@@ -143,8 +145,12 @@ describe("US-45: invite, accept, propose, approve, remove through the routes", (
     // anyone who cannot be invited is the same 404
     const unknown = await invite(owner.b, "nobody-by-that-name");
     const self = await invite(owner.b, `wk-${"q".repeat(8)}`);
-    expect([unknown.status, self.status]).toEqual([404, 404]);
-    expect(unknown.json.error?.message).toBe(self.json.error?.message);
+    // the same answer for a handle that cannot be invited as for one that can (decisions.md #24)
+    expect([unknown.status, self.status, made.status]).toEqual([201, 201, 201]);
+    expect(Object.keys(unknown.json).sort()).toEqual(Object.keys(made.json).sort());
+    for (const silent of [unknown, self]) {
+      expect((await b2(owner.b, str(silent.json.id))).status).toBe(200);
+    }
 
     const accepted = await answer(worker, inviteId, true);
     expect(accepted.status).toBe(200);

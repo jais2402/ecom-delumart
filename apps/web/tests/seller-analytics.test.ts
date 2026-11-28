@@ -7,7 +7,7 @@ import { arr, Browser, type CallResult, str } from "./helpers/browser";
 import { player, R } from "./helpers/flows";
 import { aDayLater, publishedListing, type Seller, seller } from "./helpers/studio";
 
-/** Seller analytics and CSV exports through the routes (migration 0120, decisions.md #20). */
+/** Seller analytics and CSV exports through the routes (migration 0120, decisions.md #23). */
 let app: TestApp;
 let s: Seller;
 let productId = "";

@@ -48,6 +48,7 @@ export interface InvitationsResponse {
     expiresAt: string;
   }[];
   membership: { storeName: string; storeHandle: string | null; since: string } | null;
+  blocked: { companyId: string; storeName: string; storeHandle: string | null }[];
 }
 
 export interface WorkspaceResponse {
@@ -79,6 +80,7 @@ export const AUDIT_TEXT: Record<string, string> = {
   PRICE_WITHDRAWN: "withdrew a price proposal",
   PRICE_APPROVED: "approved a price proposal from",
   PRICE_REJECTED: "rejected a price proposal from",
+  PRICE_SUPERSEDED: "could not apply a price proposal (the draft was no longer a draft) from",
 };
 
 export const ZAP_TEXT: Record<string, string> = {
@@ -92,7 +94,7 @@ export const ZAP_TEXT: Record<string, string> = {
 const TEAM_ERRORS: Record<string, string> = {
   TEAM_FULL:
     "The team has as many people and invitations as it may. Remove someone or withdraw an invitation.",
-  NOT_FOUND: "That did not work: there is no one with that handle who can be invited, or it is already gone.",
+  NOT_FOUND: "That is not there any more. Reload and try again.",
   CONFLICT: "That conflicts with where things stand now. Reload and try again.",
   NOT_EDITABLE: "Only a draft can be changed this way. A live price is the owner's to change.",
   RATE_LIMITED: "Too many tries for now. Wait a little and try again.",

@@ -1,4 +1,4 @@
-import { EARNINGS_RULES, paiseDecimal, toCsv } from "@delulu/core";
+import { EARNINGS_RULES, toCsv } from "@delulu/core";
 import { myOrdersExport } from "@delulu/db/runtime";
 import { z } from "zod";
 import { webPool } from "@/server/db";
@@ -45,13 +45,13 @@ export const GET = route(
         r.date,
         r.speed,
         r.couponCode,
-        paiseDecimal(r.listPaise),
-        paiseDecimal(r.discountPaise),
-        paiseDecimal(r.grossPaise),
-        paiseDecimal(r.feePaise),
-        paiseDecimal(r.deliveryFeeBuyerPaise),
-        paiseDecimal(r.deliveryFeeSellerPaise),
-        paiseDecimal(r.netPaise),
+        { paise: r.listPaise },
+        { paise: r.discountPaise },
+        { paise: r.grossPaise },
+        { paise: r.feePaise },
+        { paise: r.deliveryFeeBuyerPaise },
+        { paise: r.deliveryFeeSellerPaise },
+        { paise: r.netPaise },
       ]),
     );
     return {
