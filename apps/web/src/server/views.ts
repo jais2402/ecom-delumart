@@ -205,7 +205,14 @@ export function receiptView(r: PayReceipt) {
   };
 }
 
-export function cartLineView(l: CartLine) {
+/**
+ * A cart line. `usualPaise` is the product's honest reference ("usual") price from the public
+ * catalogue, if it has one: when it is above the line's current price the line carries both it and
+ * the saving, worked out here as integer paise so the browser does no arithmetic on money. They are
+ * for display only; what is charged always comes from the pricing function at checkout.
+ */
+export function cartLineView(l: CartLine, usualPaise: bigint | null = null) {
+  const saving = usualPaise !== null && usualPaise > l.pricePaise ? usualPaise - l.pricePaise : null;
   return {
     productId: l.productId,
     versionId: l.versionId,
@@ -221,6 +228,8 @@ export function cartLineView(l: CartLine) {
     freeStandardDelivery: l.freeStandardDelivery,
     issue: l.issue,
     addedAt: iso(l.addedAt),
+    usualPricePaise: saving === null || usualPaise === null ? null : paise(usualPaise),
+    savingPaise: saving === null ? null : paise(saving),
   };
 }
 
@@ -260,6 +269,7 @@ export function cartView(
   preview: CartPreview | null,
   previewError: ErrorCode | null,
   maxLines: number,
+  usualPrices: ReadonlyMap<string, bigint> = new Map(),
 ) {
   const groups: { sellerKey: string; sellerName: string; lines: ReturnType<typeof cartLineView>[] }[] = [];
   for (const line of cart.lines) {
@@ -268,7 +278,7 @@ export function cartView(
       group = { sellerKey: line.sellerKey, sellerName: line.sellerName, lines: [] };
       groups.push(group);
     }
-    group.lines.push(cartLineView(line));
+    group.lines.push(cartLineView(line, usualPrices.get(line.productId) ?? null));
   }
   return {
     lineCount: cart.lines.length,

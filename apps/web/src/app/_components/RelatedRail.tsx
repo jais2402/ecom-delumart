@@ -4,6 +4,7 @@ import { ProductRail } from "@delulu/ui";
 import { useMemo } from "react";
 import type { ProductResponse } from "../_lib/api";
 import { useBlockedSellerKeys, withoutBlocked } from "../_lib/blocks-store";
+import type { RatingsById } from "../_lib/ratings";
 import { toBrowseGridItem } from "./shop-items";
 
 /**
@@ -13,15 +14,21 @@ import { toBrowseGridItem } from "./shop-items";
  */
 export function RelatedRail({
   products,
+  ratings = {},
   seeAllHref,
   className,
 }: {
   products: readonly ProductResponse[];
+  /** Public review summaries by product id, read by the page in one batch. */
+  ratings?: RatingsById;
   seeAllHref: string;
   className?: string;
 }) {
   const blocked = useBlockedSellerKeys();
-  const items = useMemo(() => withoutBlocked(products, blocked).map(toBrowseGridItem), [products, blocked]);
+  const items = useMemo(
+    () => withoutBlocked(products, blocked).map((product) => toBrowseGridItem(product, ratings[product.id])),
+    [products, blocked, ratings],
+  );
   if (items.length === 0) return null;
   return (
     <ProductRail

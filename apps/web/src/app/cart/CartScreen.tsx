@@ -119,6 +119,11 @@ function LocalCart({
             hue: product.templateId,
             quantity: 1,
             unitPricePaise: parsePaise(product.pricePaise),
+            // a signed-out cart has no server figures: the usual price (public) is shown, the saving is not worked out here
+            ...(product.referencePricePaise &&
+            parsePaise(product.referencePricePaise) > parsePaise(product.pricePaise)
+              ? { usualUnitPricePaise: parsePaise(product.referencePricePaise) }
+              : {}),
             href: `/p/${id}`,
             imageAlt: product.altText,
             imageSrc: photoSrcOf(product),
@@ -285,6 +290,10 @@ function AccountCart() {
         hue: l.templateId,
         quantity: 1,
         unitPricePaise: parsePaise(l.pricePaise),
+        // the server's own figures: no arithmetic on money here
+        ...(l.usualPricePaise && l.savingPaise
+          ? { usualUnitPricePaise: parsePaise(l.usualPricePaise), savingPaise: parsePaise(l.savingPaise) }
+          : {}),
         href: `/p/${l.productId}`,
         imageAlt: l.altText,
         imageSrc: photoSrcOf({

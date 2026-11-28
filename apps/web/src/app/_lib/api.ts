@@ -372,6 +372,9 @@ export interface CartLineResponse {
   freeStandardDelivery: boolean;
   issue: LineIssue | null;
   addedAt: string;
+  /** The usual price and the saving (both integer paise), worked out by the server; null when the line is not on sale. */
+  usualPricePaise: string | null;
+  savingPaise: string | null;
 }
 
 export interface CartGroupResponse {

@@ -56,6 +56,9 @@ export function OrganismsSection() {
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [zapOnly, setZapOnly] = useState(false);
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [onSaleOnly, setOnSaleOnly] = useState(false);
+  const [shop, setShop] = useState("");
   const [lines, setLines] = useState([
     { id: "l1", name: "Teleporting Tiffin Box", hue: 20, quantity: 2, unitPricePaise: 499_900n },
     { id: "l2", name: "Pocket Comet", hue: 220, quantity: 1, unitPricePaise: 12_000_00n },
@@ -116,7 +119,17 @@ export function OrganismsSection() {
           }}
           zapOnly={zapOnly}
           onZapOnlyChange={setZapOnly}
+          inStockOnly={inStockOnly}
+          onInStockOnlyChange={setInStockOnly}
+          onSaleOnly={onSaleOnly}
+          onOnSaleOnlyChange={setOnSaleOnly}
+          shops={["DeluluMart Originals", "Lamp Shop"]}
+          shop={shop}
+          onShopChange={setShop}
           onReset={() => {
+            setInStockOnly(false);
+            setOnSaleOnly(false);
+            setShop("");
             setCategory(undefined);
             setMinPrice("");
             setMaxPrice("");

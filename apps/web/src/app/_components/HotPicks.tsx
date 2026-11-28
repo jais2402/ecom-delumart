@@ -4,6 +4,7 @@ import { ProductRail } from "@delulu/ui";
 import { useMemo } from "react";
 import type { ProductResponse } from "../_lib/api";
 import { useBlockedSellerKeys, withoutBlocked } from "../_lib/blocks-store";
+import type { RatingsById } from "../_lib/ratings";
 import { toShopGridItem } from "./shop-items";
 
 /**
@@ -12,9 +13,18 @@ import { toShopGridItem } from "./shop-items";
  * deal-countdown chip belongs here only once a real end time is returned. Nothing is drawn without
  * reduced products. Products of shops the viewer blocked are left out.
  */
-export function HotPicks({ products }: { products: readonly ProductResponse[] }) {
+export function HotPicks({
+  products,
+  ratings = {},
+}: {
+  products: readonly ProductResponse[];
+  ratings?: RatingsById;
+}) {
   const blocked = useBlockedSellerKeys();
-  const items = useMemo(() => withoutBlocked(products, blocked).map(toShopGridItem), [products, blocked]);
+  const items = useMemo(
+    () => withoutBlocked(products, blocked).map((product) => toShopGridItem(product, ratings[product.id])),
+    [products, blocked, ratings],
+  );
   if (items.length === 0) return null;
   return (
     <ProductRail

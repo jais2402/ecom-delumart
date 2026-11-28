@@ -16,7 +16,9 @@ import {
 } from "@delulu/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { siteOrigin } from "@/server/site-origin";
 import { BuyPanel } from "../../_components/BuyPanel";
+import { JsonLd } from "../../_components/JsonLd";
 import { ProductRatingLine } from "../../_components/ProductRatingLine";
 import { ProductReviewsCard } from "../../_components/ProductReviewsCard";
 import { RecentlyViewedRail, RecentlyViewedRecorder } from "../../_components/RecentlyViewed";
@@ -28,20 +30,37 @@ import { ShopShell } from "../../_components/ShopShell";
 import { ProductSafetyActions } from "../../_components/safety/ProductSafetyActions";
 import { TrackEvent } from "../../_components/TrackEvent";
 import { categoryName, stockStateOf, storeNameOf } from "../../_lib/catalog";
-import { loadCatalog, loadProduct, loadProductPage } from "../../_lib/catalog-server";
+import { loadCatalog, loadProduct, loadProductPage, loadRatings } from "../../_lib/catalog-server";
 import { motifOfCategory } from "../../_lib/category-style";
 import { parsePaise } from "../../_lib/money";
 import { PRODUCT_PAGE_CONFIG } from "../../_lib/product-page-config";
 import { photoSrcOf } from "../../_lib/product-photos";
+import {
+  breadcrumbJsonLd,
+  metaDescription,
+  productImageUrl,
+  productJsonLd,
+  socialTags,
+} from "../../_lib/seo";
 import { arrivalPhrase } from "../../_lib/speeds";
 
 /** Public. Ownership and balance are added in the browser by BuyPanel. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const product = await loadProduct(id);
+  if (!product) return { title: "Product" };
+  const description = metaDescription(product.hook ?? product.description);
+  const origin = siteOrigin();
   return {
-    title: product ? product.name : "Product",
-    ...(product?.hook ? { description: product.hook } : {}),
+    title: product.name,
+    description,
+    alternates: { canonical: `/p/${product.id}` },
+    ...socialTags({
+      title: product.name,
+      description,
+      path: `/p/${product.id}`,
+      image: origin ? productImageUrl(origin, product) : undefined,
+    }),
   };
 }
 
@@ -62,6 +81,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const related = (await loadCatalog(product.category))
     .filter((other) => other.id !== product.id && other.available)
     .slice(0, PRODUCT_PAGE_CONFIG.relatedCount);
+  // one batched read of the public summaries: this product's (for the structured data) and the related rail's
+  const ratings = await loadRatings([product.id, ...related.map((other) => other.id)]);
+  const origin = siteOrigin();
   const stock = stockStateOf(product);
   const shop = storeNameOf(product);
   const saving =
@@ -71,6 +93,26 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
   return (
     <ShopShell>
+      {origin ? (
+        <>
+          <JsonLd
+            data={productJsonLd({
+              origin,
+              product,
+              shopName: shop,
+              categoryName: categoryName(product.category),
+              rating: ratings[product.id],
+            })}
+          />
+          <JsonLd
+            data={breadcrumbJsonLd(origin, [
+              { name: "Home", path: "/" },
+              { name: categoryName(product.category), path: `/c/${product.category}` },
+              { name: product.name },
+            ])}
+          />
+        </>
+      ) : null}
       <TrackEvent name="product_view" props={{ productId: product.id }} />
       <RecentlyViewedRecorder productId={product.id} />
       <Breadcrumbs
@@ -200,7 +242,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         </div>
         {/* Ratings and reviews (decisions.md #14): self-contained, below the description */}
         <ProductReviews productId={product.id} />
-        <RelatedRail products={related} seeAllHref={`/c/${product.category}`} />
+        <RelatedRail products={related} ratings={ratings} seeAllHref={`/c/${product.category}`} />
         <RecentlyViewedRail excludeId={product.id} />
       </div>
     </ShopShell>

@@ -1,7 +1,15 @@
-import { catalogProduct, catalogProductPage, catalogProducts, storeProducts } from "@delulu/db/runtime";
+import {
+  catalogProduct,
+  catalogProductPage,
+  catalogProducts,
+  REVIEW_SUMMARY_MAX,
+  reviewSummaries,
+  storeProducts,
+} from "@delulu/db/runtime";
 import { webPool } from "@/server/db";
 import { productView } from "@/server/views";
 import type { ProductResponse } from "./api";
+import type { RatingFigures } from "./ratings";
 
 /**
  * Public catalog reads for server components: the same database functions the public
@@ -53,4 +61,23 @@ export async function loadStoreProducts(
   if (building()) return { items: [], nextCursor: null };
   const page = await storeProducts(webPool(), { handle, cursor, pageSize: 12 });
   return { items: page.items.map(productView), nextCursor: page.nextCursor };
+}
+
+/**
+ * Public review summaries for many products at once, for cards and rails: one query per
+ * REVIEW_SUMMARY_MAX ids (the same read behind /api/v1/review-summaries), never one per product.
+ * Products with no public reviews are left out, so a card shows no rating for them.
+ */
+export async function loadRatings(productIds: readonly string[]): Promise<Record<string, RatingFigures>> {
+  if (building()) return {};
+  const ids = [...new Set(productIds)];
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += REVIEW_SUMMARY_MAX) chunks.push(ids.slice(i, i + REVIEW_SUMMARY_MAX));
+  const found = await Promise.all(chunks.map((chunk) => reviewSummaries(webPool(), chunk)));
+  const out: Record<string, RatingFigures> = {};
+  for (const summary of found.flat()) {
+    if (summary.count > 0)
+      out[summary.productId] = { count: summary.count, averageTenths: summary.averageTenths };
+  }
+  return out;
 }

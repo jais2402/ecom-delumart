@@ -8,6 +8,7 @@ import type { SavedPage } from "../_lib/selling";
 import { useSession } from "../_lib/session-store";
 import { SHOP_CONFIG } from "../_lib/shop-config";
 import { useFullCatalog } from "../_lib/use-full-catalog";
+import { useRatings } from "../_lib/use-ratings";
 import { toShopGridItem } from "./shop-items";
 
 /**
@@ -39,14 +40,19 @@ export function SavedForLaterRail() {
     };
   }, [signedIn]);
   const { products } = useFullCatalog(ids.length > 0);
-  const items = useMemo(() => {
+  const shown = useMemo(() => {
     const byId = new Map(products.map((product) => [product.id.toLowerCase(), product]));
     const found = ids.flatMap((id) => {
       const product = byId.get(id.toLowerCase());
       return product?.available ? [product] : [];
     });
-    return withoutBlocked(found, blocked).map(toShopGridItem);
+    return withoutBlocked(found, blocked);
   }, [ids, products, blocked]);
+  const ratings = useRatings(shown.map((product) => product.id));
+  const items = useMemo(
+    () => shown.map((product) => toShopGridItem(product, ratings[product.id])),
+    [shown, ratings],
+  );
   if (!signedIn || items.length === 0) return null;
   return (
     <ProductRail

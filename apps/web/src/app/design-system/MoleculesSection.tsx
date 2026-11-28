@@ -7,6 +7,7 @@ import {
   Button,
   CardIcon,
   CardNumber,
+  CardRating,
   CheckoutSection,
   CouponInput,
   CouponRow,
@@ -59,6 +60,10 @@ export function MoleculesSection() {
         <PriceBlock amountPaise={499_900n} />
         <PriceBlock amountPaise={399_900n} referenceAmountPaise={499_900n} saleLabel="Sale" display="exact" />
         <BalancePill balancePaise={100_000_000_000_00n} className="max-w-full flex-wrap" />
+      </Specimen>
+      <Specimen title="CardRating">
+        <CardRating averageTenths={43} count={12} />
+        <CardRating averageTenths={50} count={1} />
       </Specimen>
       <Specimen title="StockBadge">
         <StockBadge state="in-stock" />

@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useBlockedSellerKeys, withoutBlocked } from "../../_lib/blocks-store";
 import { describeCoupon } from "../../_lib/merchant";
 import { useDeals } from "../../_lib/use-deals";
+import { useRatings } from "../../_lib/use-ratings";
 import { ErrorBlock, LoadingBlock } from "../LoadState";
 import { PageHeading } from "../PageHeading";
 import { toShopGridItem } from "../shop-items";
@@ -17,9 +18,14 @@ import { toShopGridItem } from "../shop-items";
 export function DealsScreen() {
   const { state, reload } = useDeals();
   const blocked = useBlockedSellerKeys();
-  const sale = useMemo(
-    () => (state.status === "ready" ? withoutBlocked(state.sale, blocked).map(toShopGridItem) : []),
+  const saleProducts = useMemo(
+    () => (state.status === "ready" ? withoutBlocked(state.sale, blocked) : []),
     [state, blocked],
+  );
+  const ratings = useRatings(saleProducts.map((product) => product.id));
+  const sale = useMemo(
+    () => saleProducts.map((product) => toShopGridItem(product, ratings[product.id])),
+    [saleProducts, ratings],
   );
 
   return (

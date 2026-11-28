@@ -16,12 +16,14 @@ import {
   TruckIcon,
 } from "@delulu/ui";
 import type { Metadata } from "next";
+import { siteOrigin } from "@/server/site-origin";
 import { CATEGORIES } from "../data/seed-catalog";
 import { HomeRails } from "./_components/HomeRails";
 import { HotPicks } from "./_components/HotPicks";
+import { JsonLd } from "./_components/JsonLd";
 import { ShopShell } from "./_components/ShopShell";
 import { categoryName, storeNameOf } from "./_lib/catalog";
-import { loadCatalog } from "./_lib/catalog-server";
+import { loadCatalog, loadRatings } from "./_lib/catalog-server";
 import { CATEGORY_LINKS, motifOfCategory } from "./_lib/category-style";
 import { HOME_CONFIG } from "./_lib/home-config";
 import {
@@ -32,9 +34,19 @@ import {
   topShops,
 } from "./_lib/home-rails";
 import { photoSrcOf } from "./_lib/product-photos";
+import { siteJsonLd, socialTags } from "./_lib/seo";
 import { arrivalPhrase } from "./_lib/speeds";
 
-export const metadata: Metadata = { title: "Buy things that don't exist" };
+const TITLE = "Buy things that don't exist";
+const DESCRIPTION =
+  "Start with ₹100 crore of fictional money. Browse DeluluMart Originals and independent creator shops.";
+
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/" },
+  ...socialTags({ title: TITLE, description: DESCRIPTION, path: "/" }),
+};
 
 /** Hue of the generated art when a category has no product to stand for it. */
 const FALLBACK_HUE = 265;
@@ -66,6 +78,11 @@ export default async function HomePage() {
   const heroProducts = pickHeroProducts(catalog);
   const hotPicks = deriveHotPicks(catalog);
   const handPicked = deriveHandPicked(catalog);
+  // one batched read of the public review summaries for every product the rails show
+  const ratings = await loadRatings([
+    ...hotPicks.map((product) => product.id),
+    ...handPicked.flatMap((tab) => tab.products.map((product) => product.id)),
+  ]);
 
   // a category is pictured by a product that has a photo when it has one, else by its first product
   const withPhotos = catalog.filter((product) => photoSrcOf(product) !== undefined);
@@ -97,8 +114,10 @@ export default async function HomePage() {
   const busiestBlurb = CATEGORIES.find((category) => category.slug === busiest?.slug)?.blurb ?? "";
   const zapStand = catalog.find((product) => product.available && product.zap) ?? heroProducts[0];
 
+  const origin = siteOrigin();
   return (
     <ShopShell>
+      {origin ? <JsonLd data={siteJsonLd(origin, DESCRIPTION)} /> : null}
       <HomeLayout
         hero={
           <div>
@@ -151,7 +170,7 @@ export default async function HomePage() {
             }))}
           />
         }
-        hot={<HotPicks products={hotPicks} />}
+        hot={<HotPicks products={hotPicks} ratings={ratings} />}
         promos={
           <PromoBento
             tall={{
@@ -224,7 +243,7 @@ export default async function HomePage() {
           />
         }
       >
-        <HomeRails tabs={handPicked} />
+        <HomeRails tabs={handPicked} ratings={ratings} />
       </HomeLayout>
     </ShopShell>
   );

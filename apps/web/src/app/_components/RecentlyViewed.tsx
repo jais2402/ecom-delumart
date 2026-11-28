@@ -6,6 +6,7 @@ import { useBlockedSellerKeys, withoutBlocked } from "../_lib/blocks-store";
 import { readRecent, recordViewed } from "../_lib/recently-viewed";
 import { SHOP_CONFIG } from "../_lib/shop-config";
 import { useFullCatalog } from "../_lib/use-full-catalog";
+import { useRatings } from "../_lib/use-ratings";
 import { toShopGridItem } from "./shop-items";
 
 /** Remembers that this product page was opened, in this browser only. Draws nothing. */
@@ -28,14 +29,19 @@ export function RecentlyViewedRail({ excludeId, className }: { excludeId?: strin
     setIds(readRecent().filter((id) => id !== excludeId?.toLowerCase()));
   }, [excludeId]);
   const { products, ready } = useFullCatalog(ids.length > 0);
-  const items = useMemo(() => {
+  const shown = useMemo(() => {
     const byId = new Map(products.map((product) => [product.id.toLowerCase(), product]));
     const found = ids.flatMap((id) => {
       const product = byId.get(id);
       return product?.available ? [product] : [];
     });
-    return withoutBlocked(found, blocked).slice(0, SHOP_CONFIG.recent.railCount).map(toShopGridItem);
+    return withoutBlocked(found, blocked).slice(0, SHOP_CONFIG.recent.railCount);
   }, [ids, products, blocked]);
+  const ratings = useRatings(shown.map((product) => product.id));
+  const items = useMemo(
+    () => shown.map((product) => toShopGridItem(product, ratings[product.id])),
+    [shown, ratings],
+  );
   if (ids.length === 0 || (ready && items.length === 0)) return null;
   return (
     <ProductRail

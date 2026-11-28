@@ -2,32 +2,47 @@
 
 import { Heading, NoResults, ProductGrid, SearchBar, SortMenu } from "@delulu/ui";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { CATEGORIES } from "../../data/seed-catalog";
+import { BrowseFilterPanel } from "../_components/BrowseFilterPanel";
 import { toShopGridItem } from "../_components/shop-items";
 import { trackClient } from "../_lib/analytics";
 import type { ProductResponse } from "../_lib/api";
 import { useBlockedSellerKeys, withoutBlocked } from "../_lib/blocks-store";
+import { filterItems, shopsOf } from "../_lib/browse-filters";
+import type { RatingsById } from "../_lib/ratings";
 import { closestNames } from "../_lib/search-suggestions";
-import { isSortKey, SORT_OPTIONS, type SortKey, sortItems } from "../_lib/sort-items";
+import { isSortKey, SORT_OPTIONS, sortItems } from "../_lib/sort-items";
+import { useBrowseFilters } from "../_lib/use-browse-filters";
 import { usePublicCatalog } from "../_lib/use-public-catalog";
 
-export function SearchResults({ products: initial }: { products: readonly ProductResponse[] }) {
+export function SearchResults({
+  products: initial,
+  ratings = {},
+}: {
+  products: readonly ProductResponse[];
+  /** Public review summaries by product id, read by the page in one batch. */
+  ratings?: RatingsById;
+}) {
   const { products: all } = usePublicCatalog(initial);
   const blocked = useBlockedSellerKeys();
   const products = useMemo(() => withoutBlocked(all, blocked), [all, blocked]);
   const router = useRouter();
   const query = useSearchParams().get("q") ?? "";
-  const [sort, setSort] = useState<SortKey>("match");
+  const { filters, change, reset } = useBrowseFilters();
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];
     return products
       .filter((product) => `${product.name} ${product.hook ?? ""}`.toLowerCase().includes(needle))
-      .map(toShopGridItem);
-  }, [products, query]);
-  const shown = useMemo(() => sortItems(results, sort), [results, sort]);
+      .map((product) => toShopGridItem(product, ratings[product.id]));
+  }, [products, query, ratings]);
+  const shops = useMemo(() => shopsOf(results), [results]);
+  const shown = useMemo(
+    () => sortItems(filterItems(results, filters, shops), filters.sort, ratings),
+    [results, filters, shops, ratings],
+  );
   // when nothing matches: the closest names (matched in the browser) to try instead
   const alternatives = useMemo(
     () =>
@@ -69,17 +84,32 @@ export function SearchResults({ products: initial }: { products: readonly Produc
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p role="status" className="text-sm text-fg-muted">
           {query
-            ? `${results.length} ${results.length === 1 ? "product" : "products"} found`
+            ? shown.length === results.length
+              ? `${results.length} ${results.length === 1 ? "product" : "products"} found`
+              : `Showing ${shown.length} of ${results.length} products found`
             : "Type a name or a hook."}
         </p>
         {query && results.length > 1 ? (
-          <SortMenu options={SORT_OPTIONS} value={sort} onChange={(key) => isSortKey(key) && setSort(key)} />
+          <SortMenu
+            options={SORT_OPTIONS}
+            value={filters.sort}
+            onChange={(key) => isSortKey(key) && change({ sort: key })}
+          />
         ) : null}
       </div>
       {query && results.length === 0 ? (
         <NoResults query={query.trim()} alternatives={alternatives} departments={departments} />
       ) : query ? (
-        <ProductGrid items={shown} label="Search results" headingLevel={2} />
+        <div className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
+          <BrowseFilterPanel filters={filters} shops={shops} onChange={change} onReset={reset} />
+          <ProductGrid
+            items={shown}
+            label="Search results"
+            headingLevel={2}
+            emptyTitle="No products match these filters"
+            emptyDescription="Clear a filter or widen the price range."
+          />
+        </div>
       ) : null}
     </div>
   );

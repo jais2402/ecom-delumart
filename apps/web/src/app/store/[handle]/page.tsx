@@ -8,8 +8,9 @@ import { storeView } from "@/server/views";
 import { ShopShell } from "../../_components/ShopShell";
 import { StoreCoupons } from "../../_components/safety/StoreCoupons";
 import { HideWhenBlocked, StoreSafety } from "../../_components/safety/StoreSafety";
-import { toGridItem } from "../../_lib/catalog";
-import { loadStoreProducts } from "../../_lib/catalog-server";
+import { toPlainGridItem } from "../../_components/shop-items";
+import { loadRatings, loadStoreProducts } from "../../_lib/catalog-server";
+import { metaDescription, socialTags } from "../../_lib/seo";
 
 /**
  * Public: a shop's name, description and tier, the same for everyone. It reads only the store's
@@ -30,19 +31,34 @@ async function loadStore(raw: string) {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string }>;
+  searchParams: Promise<{ cursor?: string | string[] }>;
 }): Promise<Metadata> {
   const { handle } = await params;
+  const { cursor } = await searchParams;
   const store = await loadStore(handle);
-  return store
-    ? { title: store.displayName, ...(store.description ? { description: store.description } : {}) }
-    : { title: "Shop not found" };
+  if (!store) return { title: "Shop not found" };
+  const description = metaDescription(
+    store.description || `Products from ${store.displayName} on DeluluMart.`,
+  );
+  // each page of a shop's list is its own address; the first page has no cursor
+  const path =
+    typeof cursor === "string" && UUID.test(cursor)
+      ? `/store/${store.handle}?cursor=${cursor.toLowerCase()}`
+      : `/store/${store.handle}`;
+  return {
+    title: store.displayName,
+    description,
+    alternates: { canonical: path },
+    ...socialTags({ title: store.displayName, description, path }),
+  };
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function StorePage({
   params,
@@ -57,6 +73,8 @@ export default async function StorePage({
   if (!store) notFound();
   const cursor = typeof rawCursor === "string" && UUID.test(rawCursor) ? rawCursor.toLowerCase() : null;
   const page = await loadStoreProducts(store.handle, cursor);
+  // one batched read of the public review summaries for this page of the shop
+  const ratings = await loadRatings(page.items.map((product) => product.id));
   // the shop's company id is public (it is every product's seller key); the store row itself has none
   const companyId = page.items.find((p) => p.sellerKey && p.sellerKey !== "SEED")?.sellerKey ?? null;
 
@@ -84,7 +102,7 @@ export default async function StorePage({
               />
             ) : (
               <ProductGrid
-                items={page.items.map(toGridItem)}
+                items={page.items.map((product) => toPlainGridItem(product, ratings[product.id]))}
                 label={`Products from ${store.displayName}`}
                 headingLevel={3}
                 emptyTitle="No more products"

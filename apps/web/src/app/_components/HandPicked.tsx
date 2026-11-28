@@ -4,6 +4,7 @@ import { ProductRail } from "@delulu/ui";
 import { useMemo, useState } from "react";
 import { useBlockedSellerKeys, withoutBlocked } from "../_lib/blocks-store";
 import type { HandPickedTab } from "../_lib/home-rails";
+import type { RatingsById } from "../_lib/ratings";
 import { toShopGridItem } from "./shop-items";
 
 /**
@@ -11,7 +12,13 @@ import { toShopGridItem } from "./shop-items";
  * has (cheapest, dearest, reduced, Zap). Nothing is fetched and the address does not change.
  * Products of shops the viewer blocked are left out.
  */
-export function HandPicked({ tabs: initial }: { tabs: readonly HandPickedTab[] }) {
+export function HandPicked({
+  tabs: initial,
+  ratings = {},
+}: {
+  tabs: readonly HandPickedTab[];
+  ratings?: RatingsById;
+}) {
   const blocked = useBlockedSellerKeys();
   const [chosen, setChosen] = useState("");
   const tabs = useMemo(
@@ -22,7 +29,10 @@ export function HandPicked({ tabs: initial }: { tabs: readonly HandPickedTab[] }
     [initial, blocked],
   );
   const tab = tabs.find((candidate) => candidate.key === chosen) ?? tabs[0];
-  const items = useMemo(() => tab?.products.map(toShopGridItem) ?? [], [tab]);
+  const items = useMemo(
+    () => tab?.products.map((product) => toShopGridItem(product, ratings[product.id])) ?? [],
+    [tab, ratings],
+  );
   if (!tab) return null;
   return (
     <ProductRail

@@ -1,9 +1,9 @@
 import "./server-only";
 import { looksLikeRealPaymentData } from "@delulu/core";
-import { cartWithPreview } from "@delulu/db/runtime";
+import { cartWithPreview, catalogProduct } from "@delulu/db/runtime";
 import { z } from "zod";
 import { SERVER_CONFIG } from "./config";
-import { payPool } from "./db";
+import { payPool, webPool } from "./db";
 import { cartView } from "./views";
 
 /** A delivery speed per seller key ("SEED" or a company id). */
@@ -31,5 +31,20 @@ export const couponCodeSchema = z
  */
 export async function cartResponse(authSessionId: string) {
   const { cart, preview, previewError } = await cartWithPreview(payPool(), { authSessionId });
-  return cartView(cart, preview, previewError?.code ?? null, SERVER_CONFIG.http.maxCartLines);
+  const usual = await usualPrices(cart.lines.map((line) => line.productId));
+  return cartView(cart, preview, previewError?.code ?? null, SERVER_CONFIG.http.maxCartLines, usual);
+}
+
+/**
+ * The usual (reference) price of the cart's products, from the same public catalogue read the
+ * product pages use: only for lines with one. A cart holds at most `maxCartLines` lines, so this is
+ * a small fixed number of reads, run together. It is shown beside the line, never charged.
+ */
+async function usualPrices(productIds: readonly string[]): Promise<Map<string, bigint>> {
+  const found = await Promise.all(productIds.map((id) => catalogProduct(webPool(), id)));
+  const out = new Map<string, bigint>();
+  for (const product of found) {
+    if (product?.referencePricePaise != null) out.set(product.productId, product.referencePricePaise);
+  }
+  return out;
 }
