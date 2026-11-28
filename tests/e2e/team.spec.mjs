@@ -29,6 +29,7 @@ const email = (who) => `${who}-${tag}@example.com`;
 const HANDLE = `shop${tag}`;
 const SHOP_NAME = `Shop ${tag}`;
 const WORKER_HANDLE = `worker-${letters(8)}`;
+const OWNER_USERNAME = `owner-${letters(8)}`;
 const LIVE_NAME = `Pocket Thundercloud ${letters(6)}`;
 const DRAFT_NAME = `Folding Rainbow ${letters(6)}`;
 const OTHER_DRAFT_NAME = `Quiet Lantern ${letters(6)}`;
@@ -100,10 +101,10 @@ async function call(page, method, path, body) {
   );
 }
 
-async function signInAndOnboard(page, address) {
+async function signInAndOnboard(page, address, username) {
   await page.goto("/api/v1/auth/csrf", { waitUntil: "load" });
   await page.evaluate(
-    async ({ address, phone }) => {
+    async ({ address, phone, username }) => {
       const post = async (path, body, token) => {
         const r = await fetch(path, {
           method: "POST",
@@ -119,11 +120,12 @@ async function signInAndOnboard(page, address) {
       const session = (await post("/api/v1/auth/dev/sign-in", { email: address }, token)).csrfToken;
       await post("/api/v1/onboarding/phone", { phone }, session);
       await post("/api/v1/onboarding/phone/verify", { code: "000000" }, session);
+      await post("/api/v1/onboarding/handle", { handle: username }, session);
       await post("/api/v1/onboarding/birthdate", { birthdate: "1995-06-15" }, session);
       const created = await post("/api/v1/onboarding/provision", {}, session);
       await post(`/api/v1/cards/${created.card.id}/pin`, { pin: "482915" }, session);
     },
-    { address, phone: phone() },
+    { address, phone: phone(), username },
   );
 }
 
@@ -233,14 +235,13 @@ try {
       assert.equal(response.status, 200);
       catalog = (await response.json()).items.filter((p) => p.available && p.sellerKey === "SEED");
       assert.ok(catalog.length >= 4, "need platform products (run pnpm dev:setup)");
-      await signInAndOnboard(owner, email("owner"));
+      await signInAndOnboard(owner, email("owner"), OWNER_USERNAME);
       await openShop(owner, catalog);
       liveId = await makeListing(owner, LIVE_NAME, 2500, 5);
       draftId = await makeDraft(owner, DRAFT_NAME, 1000, 4);
       otherDraftId = await makeDraft(owner, OTHER_DRAFT_NAME, 700, 2);
-      await signInAndOnboard(worker, email("worker"));
-      const set = await call(worker, "POST", "/api/v1/profile", { handle: WORKER_HANDLE });
-      assert.equal(set.status, 200, JSON.stringify(set.body));
+      // the worker's public handle is the username chosen at sign-up
+      await signInAndOnboard(worker, email("worker"), WORKER_HANDLE);
     },
   );
 

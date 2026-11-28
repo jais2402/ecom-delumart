@@ -94,8 +94,8 @@ describe("seventh security review: no application role reads another person's us
     // the shop team (0121): each seller has a worker; the team tables hold four people's ids
     for (const owner of [a, b]) {
       const w = await user(pool);
-      const handle = `team-${w.userId.slice(-8)}`;
-      await updateProfile(pool, { authSessionId: w.authSessionId, handle });
+      // the username chosen at onboarding (it cannot be changed afterwards)
+      const handle = (await updateProfile(pool, { authSessionId: w.authSessionId })).handle ?? "";
       const inv = await inviteWorker(pool, { authSessionId: owner.u.authSessionId, handle });
       await respondToInvitation(pool, {
         authSessionId: w.authSessionId,

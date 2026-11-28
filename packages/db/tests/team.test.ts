@@ -95,8 +95,8 @@ describe("US-45: the shop team (migrations 0121, 0122)", () => {
   const as = (u: TestUser | Creator) => ({ authSessionId: "u" in u ? u.u.authSessionId : u.authSessionId });
 
   async function withHandle(u: TestUser): Promise<string> {
-    const handle = `wk-${letters(8)}`;
-    await updateProfile(pool, { authSessionId: u.authSessionId, handle });
+    // the username chosen at onboarding (it cannot be changed afterwards)
+    const handle = (await updateProfile(pool, { authSessionId: u.authSessionId })).handle ?? "";
     handles.set(u.userId, handle);
     return handle;
   }

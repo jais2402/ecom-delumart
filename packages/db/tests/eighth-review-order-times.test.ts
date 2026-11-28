@@ -591,8 +591,8 @@ describe("eighth security review: no application role reads an order's time-orde
   it("US-45 (shop team, 0121): a worker's view of whether a draft's stock plan supports Zap does not tick at a sale (it reads stock as the owner does, delayed by the minute)", async () => {
     const as = { authSessionId: s.u.authSessionId };
     const w = await user(pool);
-    const handle = `zap-${w.userId.slice(-8)}`;
-    await updateProfile(pool, { authSessionId: w.authSessionId, handle });
+    // the username chosen at onboarding (it cannot be changed afterwards)
+    const handle = (await updateProfile(pool, { authSessionId: w.authSessionId })).handle ?? "";
     const inv = await inviteWorker(pool, { ...as, handle });
     await respondToInvitation(pool, { authSessionId: w.authSessionId, inviteId: inv.memberId, accept: true });
     await setZapHub(pool, { ...as, warehouseId: s.warehouseId, enabled: true });

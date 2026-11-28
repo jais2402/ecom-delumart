@@ -40,10 +40,12 @@ afterAll(async () => {
 const p = (id: string) => ({ params: { id } });
 const expectPrivate = (res: CallResult) => expect(res.headers.get("cache-control")).toBe("private, no-store");
 const handleOf = async (b: Browser): Promise<string> => {
-  const handle = `wk-${Math.random().toString(36).slice(2, 10).replace(/[0-9]/g, "q")}`;
-  const res = await b.call(profile.POST, "POST", "/api/v1/profile", { body: { handle } });
+  // the username chosen at onboarding (it cannot be changed afterwards); an empty update reads it
+  const res = await b.call(profile.POST, "POST", "/api/v1/profile", { body: {} });
   expect(res.status).toBe(200);
-  return handle;
+  const handle = (res.json as { handle: string | null }).handle;
+  expect(handle).toBeTruthy();
+  return handle ?? "";
 };
 
 const getTeam = (b: Browser) => b.call(team.GET, "GET", "/api/v1/studio/team");

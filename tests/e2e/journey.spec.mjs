@@ -324,9 +324,11 @@ try {
   });
 
   await step("sign out, then /account redirects to sign-in", async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/", { waitUntil: "networkidle" });
-    // The trigger is a real link until the page hydrates; retry until the menu actually opens.
-    const trigger = page.getByRole("link", { name: "Account" }).first();
+    // The header's account menu trigger (not the phone tab bar's Account link). It is a real link
+    // until the page hydrates, so retry until the menu actually opens.
+    const trigger = page.locator('header a[aria-haspopup="dialog"][aria-label="Account"]');
     for (let i = 0; i < 5; i += 1) {
       if (!page.url().endsWith("/")) await page.goto("/", { waitUntil: "networkidle" });
       await trigger.click();
