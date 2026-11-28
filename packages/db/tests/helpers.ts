@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { generateCardNumber } from "@delulu/core";
 import pg from "pg";
 import { migrate } from "../src/migrate";
-import { onboardingStatus, recordBirthdate, recordPhoneVerified } from "../src/onboarding";
+import { onboardingStatus, recordBirthdate, recordHandle, recordPhoneVerified } from "../src/onboarding";
 import {
   type ProvisionInput,
   type ProvisionResult,
@@ -310,6 +310,8 @@ export type TestProvisionInput = Omit<ProvisionInput, "authSessionId"> & {
   /** Stand-in for the AES-256-GCM ciphertext of the birthdate (the database never decrypts it). */
   birthdateEnc: Buffer;
   isAdult: boolean;
+  /** The public handle chosen in onboarding (0140); a unique one is made when omitted. */
+  handle?: string;
 };
 
 /** A provisioned user with a live sign-in session (the caller's bearer secret). */
@@ -340,8 +342,18 @@ export function provisionInput(overrides: Partial<TestProvisionInput> = {}): Tes
     upiStyleId: `u${tag}${counter}@delulu`,
     birthdateEnc: randomBytes(40),
     isAdult: true,
+    // fixed per input, so repeating the onboarding steps (a concurrent call) records the same handle
+    handle: testHandle(),
     ...overrides,
   };
+}
+
+/** A unique, valid, unremarkable handle for a test user (3 to 24 lower-case letters, digits, hyphens). */
+export function testHandle(): string {
+  // letters the confusable folds leave alone (no digits, no a b e i l o s t, no c n r m v), so two test
+  // handles never fold to the same text
+  const letters = Array.from(randomBytes(9), (b) => "dfghjkpqwxyz"[b % 12]).join("");
+  return `pl-${letters}`;
 }
 
 /**
@@ -351,7 +363,9 @@ export function provisionInput(overrides: Partial<TestProvisionInput> = {}): Tes
  */
 export async function onboard(
   pool: pg.Pool,
-  input: Pick<TestProvisionInput, "emailFingerprint" | "phoneFingerprint" | "birthdateEnc" | "isAdult">,
+  input: Pick<TestProvisionInput, "emailFingerprint" | "phoneFingerprint" | "birthdateEnc" | "isAdult"> & {
+    handle?: string;
+  },
   authSessionId: string,
 ): Promise<void> {
   const status = await onboardingStatus(pool, { authSessionId });
@@ -362,6 +376,9 @@ export async function onboard(
       phoneFingerprint: input.phoneFingerprint,
       emailFingerprint: input.emailFingerprint,
     });
+  }
+  if (!status.hasHandle && input.phoneFingerprint) {
+    await recordHandle(pool, { authSessionId, handle: input.handle ?? testHandle() });
   }
   if (!status.hasBirthdate && input.phoneFingerprint) {
     await recordBirthdate(pool, { authSessionId, birthdateEnc: input.birthdateEnc, isAdult: input.isAdult });
@@ -398,3 +415,11 @@ export async function createProfile(pool: pg.Pool, id: string = uuidv7()): Promi
 }
 
 export { uuidv7 };
+
+/**
+ * Removes the username a test account chose in onboarding (as the owner), to exercise the profile edit
+ * of an account that has none (migration 0141: a username is set once and then locked).
+ */
+export async function clearUsername(pool: pg.Pool, ...userIds: string[]): Promise<void> {
+  await pool.query("UPDATE core.user_profile SET handle = NULL WHERE id = ANY($1::uuid[])", [userIds]);
+}

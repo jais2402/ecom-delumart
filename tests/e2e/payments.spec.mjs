@@ -120,6 +120,10 @@ try {
     await page.waitForURL(/\/onboarding\/verify/);
     await page.getByLabel("6-digit verification code").fill(CODE);
     await page.getByRole("button", { name: "Verify code" }).click();
+    await page.waitForURL(/\/onboarding\/handle/);
+    await page.getByLabel("Username").fill(`pl-${Math.random().toString(36).slice(2, 10)}`);
+    await page.getByText(/is available\./).waitFor();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.waitForURL(/\/onboarding\/birthdate/);
     await page.getByLabel("Day").selectOption("15");
     await page.getByLabel("Month").selectOption({ label: "June" });
@@ -134,7 +138,7 @@ try {
     startBalance = BigInt(wallet.body.balancePaise);
     ownId = wallet.body.delulupayId;
     alias = wallet.body.bankAlias;
-    assert.match(ownId, /^dm-[a-z]{10}@delulu$/);
+    assert.match(ownId, /^pl-[a-z0-9]+@delulu$/); // the username chosen in onboarding names the DeluluPay id
   });
 
   await step("checkout offers the four methods in order, with the fiction label", async () => {

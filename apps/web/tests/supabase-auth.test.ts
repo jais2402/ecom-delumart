@@ -24,7 +24,7 @@ import { runJobs } from "../src/server/jobs";
 import { APP_ORIGIN, startTestApp, type TestApp } from "./helpers/app";
 import { Browser, type CallResult, str } from "./helpers/browser";
 import { FakeSupabase } from "./helpers/fake-supabase";
-import { ADULT_BIRTHDATE, R, uniqueEmail, uniquePhone } from "./helpers/flows";
+import { ADULT_BIRTHDATE, R, uniqueEmail, uniqueHandle, uniquePhone } from "./helpers/flows";
 
 let app: TestApp;
 let fake: FakeSupabase;
@@ -534,6 +534,13 @@ describe("US-01 / R3.1: the phone step with Supabase", () => {
     expect(await count("SELECT count(*) AS n FROM core.app_session WHERE user_id = $1")).toBe(1);
     expect(
       (
+        await call(b, R.handle.POST, "POST", "/api/v1/onboarding/handle", {
+          body: { handle: uniqueHandle() },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
         await call(b, R.birthdate.POST, "POST", "/api/v1/onboarding/birthdate", {
           body: { birthdate: ADULT_BIRTHDATE },
         })
@@ -676,6 +683,13 @@ describe("US-01 / R3.1: the phone step with Supabase", () => {
       expect((await verifyCode(b, "123456")).status).toBe(404);
       const dup = await sendCode(await signedInBrowser(), phone);
       expect(dup.status).toBe(409);
+      expect(
+        (
+          await call(b, R.handle.POST, "POST", "/api/v1/onboarding/handle", {
+            body: { handle: uniqueHandle() },
+          })
+        ).status,
+      ).toBe(200);
       expect(
         (
           await call(b, R.birthdate.POST, "POST", "/api/v1/onboarding/birthdate", {

@@ -47,6 +47,10 @@ export const ERROR_CODES = [
   "COMPANY_EXISTS",
   "HANDLE_TAKEN",
   "HANDLE_RESERVED",
+  // the player's username is chosen once and cannot be changed (migration 0141)
+  "USERNAME_LOCKED",
+  // provisioning: the DeluluPay id presented is already held (migration 0143); the caller retries with a random one
+  "DELULUPAY_ID_TAKEN",
   // relief grant: not claimable now (balance, already claimed today); lifetime cap reached
   "RELIEF_NOT_ELIGIBLE",
   "RELIEF_LIMIT",

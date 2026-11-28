@@ -87,6 +87,8 @@ const STATUS: Record<ErrorCode, number> = {
   COMPANY_EXISTS: 409,
   HANDLE_TAKEN: 409,
   HANDLE_RESERVED: 409,
+  USERNAME_LOCKED: 409,
+  DELULUPAY_ID_TAKEN: 409,
   RELIEF_NOT_ELIGIBLE: 409,
   RELIEF_LIMIT: 409,
   COMPANY_FEE_REQUIRED: 403,
@@ -137,6 +139,8 @@ const RETRYABLE: ReadonlySet<ApiErrorCode> = new Set([
 /** Detail keys that may reach the client; anything else a DomainError carries is dropped. */
 const SAFE_DETAIL_KEYS: ReadonlySet<string> = new Set([
   "reason",
+  // handle format refusals: which rule failed (TOO_SHORT, DOUBLE_HYPHEN, ...); never the handle
+  "problem",
   "remainingTries",
   "field",
   "seller",

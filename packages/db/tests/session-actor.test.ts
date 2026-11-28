@@ -7,6 +7,7 @@ import {
   provisionInput,
   sessionFor,
   type TestDatabase,
+  testHandle,
   uuidv7,
 } from "./helpers";
 
@@ -49,12 +50,13 @@ describe("sessionActor (server-internal: who the sign-in session belongs to)", (
     const b = provisionInput();
     const sidA = await sessionFor(db.pool, a.userId);
     const sidB = await sessionFor(db.pool, b.userId);
-    await onboard(db.pool, a, sidA);
+    const handleA = testHandle();
+    await onboard(db.pool, { ...a, handle: handleA }, sidA);
     const actorA = await sessionActor(db.pool, { authSessionId: sidA });
     expect(actorA?.userId).toBe(a.userId);
     expect(actorA?.profile?.emailFingerprint.equals(a.emailFingerprint)).toBe(true);
     expect(actorA?.profile?.phoneFingerprint?.equals(a.phoneFingerprint as Buffer)).toBe(true);
-    expect(actorA?.profile?.handle).toBeNull();
+    expect(actorA?.profile?.handle).toBe(handleA); // chosen in onboarding (0140)
     expect(actorA?.birthdateEnc?.equals(a.birthdateEnc)).toBe(true);
     const actorB = await sessionActor(db.pool, { authSessionId: sidB });
     expect(actorB).toEqual({ userId: b.userId, profile: null, birthdateEnc: null });

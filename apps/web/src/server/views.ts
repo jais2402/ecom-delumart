@@ -64,6 +64,9 @@ export function onboardingView(s: OnboardingStatus) {
     phoneVerified: s.phoneVerified,
     phoneRecorded: s.phoneRecorded,
     phoneReverifyRequired: s.phoneReverifyRequired,
+    // migration 0140: the handle step; false for an account that finished onboarding before handles
+    hasHandle: s.hasHandle,
+    handleRequired: s.handleRequired,
     hasBirthdate: s.hasBirthdate,
     isAdult: s.isAdult,
     provisioned: s.provisioned,

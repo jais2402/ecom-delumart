@@ -219,6 +219,7 @@ async function signInAndOnboard(page, address) {
     const session = (await post('/api/v1/auth/dev/sign-in', { email }, token)).csrfToken;
     await post('/api/v1/onboarding/phone', { phone }, session);
     await post('/api/v1/onboarding/phone/verify', { code: '000000' }, session);
+    await post('/api/v1/onboarding/handle', { handle: 'pl-' + Math.random().toString(36).slice(2, 10) }, session);
     await post('/api/v1/onboarding/birthdate', { birthdate: '1995-06-15' }, session);
     const created = await post('/api/v1/onboarding/provision', {}, session);
     await post('/api/v1/cards/' + created.card.id + '/pin', { pin: '482915' }, session);

@@ -681,9 +681,11 @@ sequenceDiagram
   U->>W: Code
   W->>A: Verify
   W->>D: Tx: write phone fingerprint (unique)
+  U->>W: Handle (live availability check; suggestions from a word list)
+  W->>D: Tx: store the public handle (unique, look-alikes refused; migration 0140)
   U->>W: Birthdate
   W->>W: Adult check
-  W->>D: Tx provision: profile, encrypted birthdate, ledger account, bank account, wallet, STARTER grant journal (skipped if tombstone), card
+  W->>D: Tx provision (refused without a handle): profile, encrypted birthdate, ledger account, bank account, wallet, STARTER grant journal (skipped if tombstone), card
   D-->>W: Existing records if already provisioned
   W-->>U: Welcome, balance, set PIN prompt
 ```

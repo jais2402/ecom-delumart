@@ -173,6 +173,17 @@ export const SERVER_CONFIG = {
     },
     /** The signed-in player's own review reads per account (the product page's private overlay). */
     reviewReadActor: { scope: "reviews.read.actor", by: "actor", limit: 120, windowSeconds: 60 },
+    /**
+     * Username choices in onboarding. The database limits each account itself (migrations 0140 and 0142):
+     * the availability check 30 a minute, and one daily budget of 600 shared by checks, suggestion
+     * CANDIDATES and save attempts (refused or not), plus 120 suggestion calls an hour. These are the outer
+     * ring: per account for saves, and per client address for all three routes so that many accounts from
+     * one address cannot together walk the name space.
+     */
+    handleSetActor: { scope: "handle.set.actor", by: "actor", limit: 10, windowSeconds: 60 },
+    handleSetAddress: { scope: "handle.set.address", by: "address", limit: 30, windowSeconds: 60 },
+    handleCheckAddress: { scope: "handle.check.address", by: "address", limit: 120, windowSeconds: 60 },
+    handleSuggestAddress: { scope: "handle.suggest.address", by: "address", limit: 60, windowSeconds: 60 },
     /** Blocks and unblocks per account. */
     blockActor: { scope: "blocks.write.actor", by: "actor", limit: 30, windowSeconds: 60 },
     /** Browser analytics events per client address (beyond it events are dropped, still 204). */
@@ -230,6 +241,60 @@ export const SERVER_CONFIG = {
     /** Candidate sequences offered to provisioning: 1..5. */
     firstSequence: 1,
     candidates: 5,
+  },
+  /**
+   * Handle suggestions in onboarding: a word, a hyphen and a number. Nothing about the player is used
+   * (no email, phone or name), only these words and a random number.
+   */
+  handleSuggestions: {
+    words: [
+      "otter",
+      "lantern",
+      "mango",
+      "pebble",
+      "comet",
+      "fern",
+      "maple",
+      "harbor",
+      "willow",
+      "ember",
+      "cedar",
+      "falcon",
+      "meadow",
+      "orbit",
+      "pixel",
+      "river",
+      "sparrow",
+      "tulip",
+      "velvet",
+      "breeze",
+      "coral",
+      "dune",
+      "glacier",
+      "jasmine",
+      "kite",
+      "lotus",
+      "nimbus",
+      "opal",
+      "prism",
+      "quartz",
+      "raven",
+      "saffron",
+      "thistle",
+      "violet",
+      "wren",
+      "yarrow",
+    ],
+    minNumber: 10,
+    maxNumber: 999,
+    /** Candidates from the word list, and close to the typed text, made per call. */
+    candidates: 6,
+    nearCandidates: 6,
+    /** The database accepts at most 12 candidates a call. */
+    maxCandidates: 12,
+    /** Available ones shown: close to what was typed, then from the word list. */
+    nearShown: 3,
+    wordsShown: 2,
   },
   provision: {
     /** Tries with a fresh alias and DeluluPay id when the database answers BUSY. */

@@ -147,7 +147,7 @@ export const PRIVACY: PolicyDocument = {
             "Account details: your email address and your phone number with country code.",
             "Your date of birth, given once when your card is issued. It is stored encrypted and visible only to you.",
             "Saved delivery addresses, if you add any. They are stored encrypted and visible only to you.",
-            "Your handle, if you set one, and your privacy choices.",
+            "Your username, which you choose once when you sign up (older accounts may have none), and your privacy choices.",
             "What you do in the game: orders, payments, wallet and card activity, reviews, reports, saved products.",
             "Usage events, for example pages viewed and steps completed in checkout. They carry no names, email addresses, phone numbers, addresses or card numbers.",
             "An approximate place (country, region and city) worked out from your connection, for usage statistics. Your connection address itself is not stored with these events. It is an estimate and can be wrong.",
@@ -177,7 +177,7 @@ export const PRIVACY: PolicyDocument = {
       blocks: [
         {
           list: [
-            "Sellers never see your delivery address or any location for an order. By your choice they may see your handle on an order, never your name.",
+            "Sellers never see your delivery address or any location for an order. By your choice they may see your username on an order, never your name.",
             "Your phone number is visible only to you.",
             "Staff see personal data only through specific permissions, and each such view is recorded. [Staff access rules: to be confirmed.]",
             "Statistics shown to the marketplace administrator are aggregates. A place with fewer than 10 accounts is folded into “Other”.",
@@ -207,7 +207,7 @@ export const PRIVACY: PolicyDocument = {
         {
           list: [
             "Addresses: add, change or delete them at any time under Account, Addresses. Deleting an address removes it from past orders.",
-            "Privacy switches on your profile: a public shelf, your collector level, your handle on orders.",
+            "Privacy switches on your profile: a public shelf, your collector level, your username on orders.",
             "Research opt-out on your profile (see the research notice).",
             "[Access to your data, a copy of your data, correction, and deletion of your account: not available in the app yet. How to ask, and how fast we answer, to be written with legal review.]",
             "[How to complain to a regulator: to be completed with legal review.]",

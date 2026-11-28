@@ -3185,6 +3185,9 @@ describe("money attacks (security review)", () => {
         "core.draft_update(uuid,text,text,text,text,integer,text,bigint,text,integer,boolean,boolean)",
         // 0071: sign-out ends the caller's own session
         "core.end_session()",
+        // 0140: the read-only handle check and the suggestion filter (per-account limits; no money moves)
+        "core.filter_available_handles(text[])",
+        "core.handle_availability(text)",
         "core.is_published_version(uuid)",
         // 0110: the public Delulu Plus plan (price, period and delivery fees; no person, no status)
         "core.membership_plan()",
@@ -3356,6 +3359,8 @@ describe("money attacks (security review)", () => {
         "core.rate_hit(text,bytea,integer,integer)",
         "core.rate_hit(text,bytea,integer,integer,bytea)",
         "core.record_birthdate(bytea,boolean)",
+        // 0140: the onboarding handle step (the actor's own profile; no money moves)
+        "core.record_handle(text)",
         "core.record_phone_verified(bytea,bytea)",
         "core.report_create(text,uuid,text,text,jsonb)",
         "core.reset_card_pin(uuid,bytea)",

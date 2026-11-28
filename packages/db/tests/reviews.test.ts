@@ -121,6 +121,9 @@ describe("ratings and reviews (migration 0078)", () => {
     it("REV-1: an owner reviews a product they bought; it shows publicly with a Verified owner and the day only", async () => {
       const p = await seedProduct();
       const u = await owner(p);
+      // since 0140 a new account chooses a handle in onboarding; this review is by an account that has none
+      // (one that finished onboarding earlier), so the author is shown as no name
+      await pool.query("UPDATE core.user_profile SET handle = NULL WHERE id = $1", [u.userId]);
       const saved = await save(u, p, 4, "Mostly moon", "Naps well.");
       expect(saved).toMatchObject({
         rating: 4,

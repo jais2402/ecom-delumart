@@ -118,3 +118,8 @@ export function assertAdult(birthdate: string, today: string, adultAge = ADULT_A
   if (!isAdult(birthdate, today, adultAge))
     throw new DomainError("UNDERAGE", `players must be ${adultAge} or older`, { adultAge });
 }
+export {
+  type HandleSuggestionConfig,
+  suggestHandleCandidates,
+  suggestNearHandles,
+} from "./handle-suggestions";

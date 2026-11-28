@@ -10,7 +10,7 @@ import { useArrival } from "../../_lib/use-arrival";
 
 export function DoneScreen() {
   const gateway = useGateway();
-  const { ready, headingRef } = useArrival(5);
+  const { ready, headingRef } = useArrival(6);
   const session = useSession();
   const [cardNumber, setCardNumber] = useState<string | null>(null);
   const [cardChecked, setCardChecked] = useState(false);

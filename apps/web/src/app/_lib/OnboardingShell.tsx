@@ -10,9 +10,10 @@ const STEP_BY_PATH: Record<string, number> = {
   "/sign-in": 0,
   "/onboarding/phone": 1,
   "/onboarding/verify": 1,
-  "/onboarding/birthdate": 2,
-  "/onboarding/pin": 3,
-  "/onboarding/done": 4,
+  "/onboarding/handle": 2, // shown to players as the Username step
+  "/onboarding/birthdate": 3,
+  "/onboarding/pin": 4,
+  "/onboarding/done": 5,
 };
 
 /** Shared frame for sign-in and onboarding: gateway provider, a small note and progress. */

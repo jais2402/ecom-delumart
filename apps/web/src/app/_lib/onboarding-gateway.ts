@@ -1,3 +1,5 @@
+import type { HandleCheckResult } from "@delulu/ui";
+
 /**
  * The only seam between the sign-in/onboarding screens and the backend.
  * Screens take a gateway from `useGateway()`: the real one lives in api-gateway.ts; the demo one
@@ -10,6 +12,12 @@ export interface OnboardingGateway {
   /** Triggers a verification code; `challenge` is the security check's one-use token, if any. */
   submitPhone(e164: string, challenge?: string | null): Promise<void>;
   verifyPhoneCode(code: string): Promise<void>;
+  /** Is this handle free? The answer carries the rule that failed, nothing about who holds it. */
+  checkHandle(handle: string): Promise<HandleCheckResult>;
+  /** A few free usernames close to the typed text, then from a word list; empty when none could be made. */
+  suggestHandles(typed?: string): Promise<string[]>;
+  /** Saves the chosen handle; rejects with the reason in the message when it is refused. */
+  chooseHandle(handle: string): Promise<void>;
   submitBirthdate(isoDate: string): Promise<void>;
   setPin(pin: string): Promise<void>;
   /**
@@ -37,6 +45,7 @@ function createDemoGateway(): OnboardingGateway {
   let phoneSubmitted = false;
   let phoneVerified = false;
   let birthdateSubmitted = false;
+  let handleChosen = false;
 
   return {
     async startGoogleSignIn() {
@@ -55,9 +64,26 @@ function createDemoGateway(): OnboardingGateway {
       if (code !== DEMO_PHONE_CODE) throw new Error("That code is not right. Check it and try again.");
       phoneVerified = true;
     },
+    async checkHandle(handle) {
+      await wait();
+      return handle === "taken-demo" ? { available: false, reason: "TAKEN" } : { available: true };
+    },
+    async suggestHandles(typed = "") {
+      await wait();
+      return typed.length >= 2
+        ? [`${typed}7`, `${typed}-21`, "otter-482"]
+        : ["otter-482", "mango-17", "comet-905"];
+    },
+    async chooseHandle(handle) {
+      await wait();
+      if (!phoneVerified) throw new Error("Verify your phone number first.");
+      if (handle === "taken-demo") throw new Error("That username is taken. Try another one.");
+      handleChosen = true;
+    },
     async submitBirthdate() {
       await wait();
       if (!phoneVerified) throw new Error("Verify your phone number first.");
+      if (!handleChosen) throw new Error("Choose your handle first.");
       birthdateSubmitted = true;
     },
     async setPin() {

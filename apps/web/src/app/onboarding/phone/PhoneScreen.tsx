@@ -55,7 +55,7 @@ export function PhoneScreen({ challengeSiteKey = null }: { challengeSiteKey?: st
             setPhone(e164);
             if (noCode) {
               advanceTo(3);
-              router.push("/onboarding/birthdate");
+              router.push("/onboarding/handle");
             } else {
               advanceTo(2);
               router.push("/onboarding/verify");

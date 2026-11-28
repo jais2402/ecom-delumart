@@ -11,7 +11,7 @@ import { useArrival } from "../../_lib/use-arrival";
 export function BirthdateScreen() {
   const gateway = useGateway();
   const router = useRouter();
-  const { ready, headingRef } = useArrival(3);
+  const { ready, headingRef } = useArrival(4);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +28,7 @@ export function BirthdateScreen() {
         try {
           await gateway.submitBirthdate(iso);
           setBirthdate(iso);
-          advanceTo(4);
+          advanceTo(5);
           router.push("/onboarding/pin");
         } catch (err) {
           setError(describeError(err));

@@ -7,12 +7,13 @@ export const FLOW_PATHS = [
   "/sign-in",
   "/onboarding/phone",
   "/onboarding/verify",
+  "/onboarding/handle",
   "/onboarding/birthdate",
   "/onboarding/pin",
   "/onboarding/done",
 ] as const;
 
-export type FlowStep = 0 | 1 | 2 | 3 | 4 | 5;
+export type FlowStep = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 type FlowState = { reached: FlowStep; phone: string | null; birthdate: string | null };
 
