@@ -24,6 +24,8 @@ export type SignInPanelProps = Omit<ComponentPropsWithRef<"div">, "children" | "
   pending?: boolean;
   /** Message from the server, shown in an alert. */
   error?: string | null;
+  /** The address the email field starts with (e.g. coming back to send again). */
+  defaultEmail?: string;
   /** When set, the "check your inbox" confirmation is shown for this address. */
   sentTo?: string | null;
   onUseDifferentEmail?: () => void;
@@ -41,6 +43,7 @@ export function SignInPanel({
   onEmailSubmit,
   pending = false,
   error,
+  defaultEmail = "",
   sentTo,
   onUseDifferentEmail,
   afterSent,
@@ -50,7 +53,7 @@ export function SignInPanel({
   className,
   ...props
 }: SignInPanelProps) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(defaultEmail);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
 
@@ -72,29 +75,38 @@ export function SignInPanel({
   if (sentTo) {
     return (
       <div className={cn("flex flex-col gap-4", className)} {...props}>
-        <Heading level={1} size="md" tabIndex={-1} ref={headingRef}>
+        <Heading level={1} size="md" tabIndex={-1} ref={headingRef} className="text-3xl">
           Check your inbox
         </Heading>
         <Alert tone="success" title="Sign-in link sent">
-          We sent a sign-in link to <span className="break-all font-medium">{sentTo}</span>. Open it on this
-          device to continue.
+          We sent a sign-in link to <span className="break-all font-medium">{sentTo}</span>.{" "}
+          {onUseDifferentEmail ? (
+            <button
+              type="button"
+              onClick={onUseDifferentEmail}
+              aria-label="Change email address"
+              className="inline-flex min-h-touch items-center rounded-md font-medium text-action underline underline-offset-2 hover:text-action-hover"
+            >
+              Change
+            </button>
+          ) : null}
         </Alert>
         {afterSent}
-        {onUseDifferentEmail ? (
-          <Button variant="secondary" onClick={onUseDifferentEmail}>
-            Use a different email
-          </Button>
-        ) : null}
       </div>
     );
   }
 
   return (
     <div className={cn("flex flex-col gap-4", className)} {...props}>
-      <Heading level={1} size="md" tabIndex={-1} ref={headingRef}>
-        Sign in or create your account
-      </Heading>
-      <Text muted>One account per person. You start with fictional money.</Text>
+      <div className="flex flex-col gap-2">
+        <Heading level={1} size="md" tabIndex={-1} ref={headingRef} className="text-4xl">
+          Welcome
+        </Heading>
+        <Text>Sign in or create an account to start shopping</Text>
+        <Text size="sm" muted>
+          One account per person. You start with fictional money.
+        </Text>
+      </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {showGoogle ? (
         <>

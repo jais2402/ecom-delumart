@@ -1,4 +1,5 @@
 export * from "./AccountLayout";
+export * from "./AuthLayout";
 export * from "./BankPageLayout";
 export * from "./CheckoutLayout";
 export * from "./ConsoleLayout";
