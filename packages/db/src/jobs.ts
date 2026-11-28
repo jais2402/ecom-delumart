@@ -271,10 +271,14 @@ export interface ReconciliationStepOptions {
   lockTimeout?: string;
   /** PostgreSQL statement_timeout for the step: the check reads every posting. */
   statementTimeout?: string;
+  /** lock_timeout for the two short transactions around the check (the STARTED marker, a recorded failure). */
+  markerLockTimeout?: string;
+  /** statement_timeout for those two: short, so a whole run (marker + check + marker) fits its route's time. */
+  markerStatementTimeout?: string;
 }
 
 /**
- * The daily reconciliation (migrations 0130 to 0133), three short transactions: a committed STARTED marker (and a record of
+ * The daily reconciliation (migrations 0130 to 0134), three short transactions: a committed STARTED marker (and a record of
  * any earlier attempt that never finished); the check, which judges the books in one snapshot, stores an append-only run
  * record and, on a mismatch, turns the purchases switch OFF (audited, never on) with one outbox alert; and, only if the
  * check threw or timed out, a new transaction that records the failure (alert; after enough failures in a row purchases are
@@ -288,8 +292,14 @@ export async function reconciliationStep(
   options: ReconciliationStepOptions = {},
 ): Promise<ReconciliationStepResult> {
   // 1. a committed marker (and any earlier attempt that never finished is recorded as lost, with its alert)
-  const begun = await asJobs(pool, (c) =>
-    one<{ attemptId: string; lost: number }>(c, "SELECT core.reconciliation_begin() AS r", []),
+  const marker = {
+    lockTimeout: options.markerLockTimeout ?? "2s",
+    statementTimeout: options.markerStatementTimeout ?? "3s",
+  };
+  const begun = await asJobs(
+    pool,
+    (c) => one<{ attemptId: string; lost: number }>(c, "SELECT core.reconciliation_begin() AS r", []),
+    marker,
   );
   let r: {
     skipped: boolean;
@@ -318,8 +328,10 @@ export async function reconciliationStep(
     // off); if even that cannot be written, the next run records this attempt as lost
     const code = (error as { code?: unknown }).code === "57014" ? "TIMEOUT" : "ERROR";
     try {
-      await asJobs(pool, (c) =>
-        one<unknown>(c, "SELECT core.reconciliation_failed($1, $2) AS r", [begun.attemptId, code]),
+      await asJobs(
+        pool,
+        (c) => one<unknown>(c, "SELECT core.reconciliation_failed($1, $2) AS r", [begun.attemptId, code]),
+        marker,
       );
     } catch {
       // recorded by the next reconciliation_begin as LOST

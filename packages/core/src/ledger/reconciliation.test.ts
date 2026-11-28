@@ -39,6 +39,7 @@ describe("daily reconciliation terms (execution plan step 10, PRD R16)", () => {
         "JOURNALS_HAVE_ONE_RECORD",
         "JOURNAL_LEGS_MATCH_RECORDS",
         "ORDER_ARITHMETIC",
+        "ORDER_PRICING",
         "RUN_FAILED",
       ]),
     );

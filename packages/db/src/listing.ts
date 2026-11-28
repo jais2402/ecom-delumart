@@ -778,7 +778,12 @@ export interface ModerationOverdue {
 export interface AdminStatus {
   publication: { enabled: boolean; updatedAt: Date | null };
   /** The purchases switch, and whether the daily reconciliation turned it off (0131). */
-  purchases: { enabled: boolean; updatedAt: Date | null; offByReconciliation: boolean };
+  purchases: {
+    enabled: boolean;
+    updatedAt: Date | null;
+    offByReconciliation: boolean;
+    offReason: "MISMATCH" | "RUN_FAILED" | null;
+  };
   /** Where the newest reconciliation run stands (0133): `stale` when the job has stopped running. */
   reconciliation: { status: "ok" | "mismatch" | "stale" | "never"; lastRunAt: string | null };
   moderationOverdue: ModerationOverdue;
@@ -817,6 +822,7 @@ export async function adminStatus(pool: Pool, input: Session): Promise<AdminStat
       enabled: pu.enabled === true,
       updatedAt: pu.updatedAt ? date(pu.updatedAt) : null,
       offByReconciliation: pu.offByReconciliation === true,
+      offReason: pu.offReason === "MISMATCH" || pu.offReason === "RUN_FAILED" ? pu.offReason : null,
     },
     reconciliation: {
       status: rc.status === "ok" || rc.status === "mismatch" || rc.status === "stale" ? rc.status : "never",

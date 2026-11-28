@@ -13,6 +13,8 @@ export interface PurchasesSwitchView {
   updatedAt: string | null;
   /** It is off, and a reconciliation run is what turned it off (a later manual change clears this). */
   offByReconciliation: boolean;
+  /** Why a run turned it off: the books did not balance (MISMATCH) or the reconciliation itself kept failing (RUN_FAILED). */
+  offReason: "MISMATCH" | "RUN_FAILED" | null;
 }
 
 export interface ReconciliationOverview {
@@ -36,6 +38,7 @@ export function purchasesSwitchOf(v: unknown): PurchasesSwitchView {
     enabled: o.enabled === true,
     updatedAt: o.updatedAt ? iso(o.updatedAt) : null,
     offByReconciliation: o.offByReconciliation === true,
+    offReason: o.offReason === "MISMATCH" || o.offReason === "RUN_FAILED" ? o.offReason : null,
   };
 }
 

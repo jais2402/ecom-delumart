@@ -59,6 +59,11 @@ export const RECONCILIATION_TERMS = [
     label:
       "Each order's total, seller net and list price follow from their parts (discounts, fee, delivery, lines)",
   },
+  {
+    name: "ORDER_PRICING",
+    label:
+      "Each order line's price and fee follow the product price and the fee rule, and the discounts match their coupon redemptions",
+  },
   { name: "STOCK_MATCHES_UNITS", label: "Stock counts equal the units that are available" },
   {
     name: "EDITION_SUPPLY",

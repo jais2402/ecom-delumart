@@ -247,7 +247,7 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
         c.query("DELETE FROM core.coupon_redemption WHERE coupon_id = $1", [couponId]),
       );
       try {
-        await detectedAndSwitchedOffOnce(["PLATFORM_MINT"]);
+        await detectedAndSwitchedOffOnce(["PLATFORM_MINT", "ORDER_PRICING"]);
       } finally {
         const cols = Object.keys(red);
         await plant(pool, (c) =>

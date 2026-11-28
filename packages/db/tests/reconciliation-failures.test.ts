@@ -67,6 +67,11 @@ describe("reconciliation: failed, timed-out and silent runs fail closed (0133)",
   });
 
   describe("a failed or timed-out step", () => {
+    // the streak must also SPAN reconciliation_failure_min_span_seconds (default 6 h); these tests run in seconds
+    beforeAll(async () => {
+      await config("reconciliation_failure_min_span_seconds", "0");
+    });
+
     it("US-58: a timeout is recorded as FAILED (TIMEOUT) from a new transaction, alerts with no person, and throws", async () => {
       const f0 = await failures();
       const a0 = await failAlerts();
@@ -235,6 +240,222 @@ describe("reconciliation: failed, timed-out and silent runs fail closed (0133)",
         expect(
           (await adminStatus(fresh.pool, { authSessionId: a.authSessionId })).reconciliation.status,
         ).toBe("ok");
+      } finally {
+        await fresh.drop();
+      }
+    });
+  });
+
+  describe("review 3: `never` fails open, the failure span, a lost attempt's time, the marker, the reason", () => {
+    const asStatus = (db2: TestDatabase, a: TestUser) =>
+      adminStatus(db2.pool, { authSessionId: a.authSessionId });
+
+    it("US-58: a database that never recorded a run is `never` at first and `stale` once the install is older than the threshold; the alert is one per episode", async () => {
+      const fresh = await createTestDatabase({ poolSize: 4 });
+      try {
+        const a = await user(fresh.pool);
+        await fresh.pool.query("UPDATE core.user_profile SET role = 'SUPER_ADMIN' WHERE id = $1", [a.userId]);
+        expect((await asStatus(fresh, a)).reconciliation).toEqual({ status: "never", lastRunAt: null });
+        expect(await reconciliationStaleCheck(fresh.pool)).toEqual({ stale: false, alerted: false });
+        // the reconciliation was installed 30 hours ago and has never run
+        await plant(fresh.pool, (c) =>
+          c.query("UPDATE core.reconciliation_install SET installed_at = now() - interval '30 hours'"),
+        );
+        expect((await asStatus(fresh, a)).reconciliation).toEqual({ status: "stale", lastRunAt: null });
+        const alerts = async () =>
+          Number(
+            (
+              await fresh.pool.query<{ n: string }>(
+                "SELECT count(*) AS n FROM audit.outbox WHERE type = 'reconciliation_stale'",
+              )
+            ).rows[0]?.n,
+          );
+        expect(await reconciliationStaleCheck(fresh.pool)).toEqual({ stale: true, alerted: true });
+        expect(await reconciliationStaleCheck(fresh.pool)).toEqual({ stale: true, alerted: false });
+        expect(await alerts()).toBe(1);
+        const alert = await fresh.pool.query<{ payload: Record<string, unknown> }>(
+          "SELECT payload FROM audit.outbox WHERE type = 'reconciliation_stale'",
+        );
+        expect(alert.rows[0]?.payload).toMatchObject({ lastRunAt: null, staleSeconds: 90_000 });
+        // the health answer says the same
+        const asAdmin = await fresh.pool.connect();
+        try {
+          await asAdmin.query("BEGIN");
+          await asAdmin.query("SELECT set_config('app.session_id', $1, true)", [a.authSessionId]);
+          await asAdmin.query("SET LOCAL ROLE app_web");
+          const { rows } = await asAdmin.query<{
+            r: { reconciliation: { status: string; lastRunAt: string | null } };
+          }>("SELECT core.admin_health() AS r");
+          expect(rows[0]?.r.reconciliation).toMatchObject({ status: "stale", lastRunAt: null });
+        } finally {
+          await asAdmin.query("ROLLBACK").catch(() => undefined);
+          asAdmin.release();
+        }
+        // a first run ends the episode
+        const ok = await reconciliationStep(fresh.pool);
+        expect(ok).toMatchObject({ ok: true });
+        expect((await asStatus(fresh, a)).reconciliation.status).toBe("ok");
+        expect(await reconciliationStaleCheck(fresh.pool)).toEqual({ stale: false, alerted: false });
+      } finally {
+        await fresh.drop();
+      }
+    });
+
+    it("the stale episode is a marker row, one per episode, not a scan of the outbox; the attempt search has its partial index", async () => {
+      const { rows } = await pool.query<{ def: string }>(
+        "SELECT indexdef AS def FROM pg_indexes WHERE schemaname = 'core' AND indexname = 'reconciliation_event_started'",
+      );
+      expect(rows[0]?.def).toMatch(/WHERE \(kind = 'STARTED'/);
+      const fn = await pool.query<{ src: string }>(
+        "SELECT prosrc AS src FROM pg_proc WHERE proname = 'reconciliation_stale_check' AND pronamespace = 'core'::regnamespace",
+      );
+      expect(fn.rows[0]?.src).toContain("core.reconciliation_marker");
+      expect(fn.rows[0]?.src).not.toContain("audit.outbox o");
+    });
+
+    it("US-58: three failures within minutes do NOT switch purchases off; the streak must also span the configured time (default 6 hours)", async () => {
+      const fresh = await createTestDatabase({ poolSize: 4 });
+      try {
+        const run = (attempt: string, code: string) =>
+          fresh.pool.query<{ r: { consecutiveFailures: number; switchedOff: boolean } }>(
+            "SELECT core.reconciliation_failed($1, $2) AS r",
+            [attempt, code],
+          );
+        const begin = async () =>
+          (await fresh.pool.query<{ r: { attemptId: string } }>("SELECT core.reconciliation_begin() AS r"))
+            .rows[0]?.r.attemptId ?? "";
+        const on = async () =>
+          (
+            await fresh.pool.query<{ e: boolean }>(
+              "SELECT enabled AS e FROM core.system_switch WHERE name = 'purchases'",
+            )
+          ).rows[0]?.e === true;
+        const first = await begin();
+        const second = await begin();
+        const third = await begin();
+        expect((await run(first, "TIMEOUT")).rows[0]?.r).toMatchObject({
+          consecutiveFailures: 1,
+          switchedOff: false,
+        });
+        expect((await run(second, "TIMEOUT")).rows[0]?.r).toMatchObject({
+          consecutiveFailures: 2,
+          switchedOff: false,
+        });
+        expect((await run(third, "TIMEOUT")).rows[0]?.r).toMatchObject({
+          consecutiveFailures: 3,
+          switchedOff: false,
+        });
+        expect(await on()).toBe(true);
+        // the first failure was seven hours ago: the next one spans the time as well as the count
+        await plant(fresh.pool, (c) =>
+          c.query(
+            "UPDATE core.reconciliation_event SET occurred_at = occurred_at - interval '7 hours' WHERE attempt = $1 AND kind = 'FAILED'",
+            [first],
+          ),
+        );
+        const fourth = await begin();
+        expect((await run(fourth, "ERROR")).rows[0]?.r).toMatchObject({
+          consecutiveFailures: 4,
+          switchedOff: true,
+        });
+        expect(await on()).toBe(false);
+      } finally {
+        await fresh.drop();
+      }
+    });
+
+    it("US-58: an attempt lost long ago is counted at the time it STARTED, so it cannot reach back across a run that checked", async () => {
+      const fresh = await createTestDatabase({ poolSize: 4 });
+      try {
+        const q = (sql: string, params: unknown[] = []) => fresh.pool.query(sql, params);
+        for (const [key, value] of [
+          ["reconciliation_max_consecutive_failures", "1"],
+          ["reconciliation_failure_min_span_seconds", "0"],
+        ] as const) {
+          await q(
+            `INSERT INTO core.config_version (values, effective_from, note)
+             SELECT values || jsonb_build_object($1::text, $2::text), now() - interval '1 second', 'test'
+               FROM core.config_version ORDER BY id DESC LIMIT 1`,
+            [key, value],
+          );
+        }
+        const begin = async () =>
+          ((await q("SELECT core.reconciliation_begin() AS r")).rows[0] as { r: { attemptId: string } }).r
+            .attemptId;
+        const lost = await begin(); // started, and (below) is ten minutes old without an outcome
+        const good = await begin(); // a run that is about to check
+        await plant(fresh.pool, (c) =>
+          c.query("UPDATE core.reconciliation_event SET at = at - interval '10 minutes' WHERE attempt = $1", [
+            lost,
+          ]),
+        );
+        await q("SELECT core.reconciliation_step($1)", [good]); // finished OK now, after the lost attempt started
+        await begin(); // notices the lost attempt and records it
+        const ev = await q(
+          "SELECT code, occurred_at < now() - interval '9 minutes' AS old FROM core.reconciliation_event WHERE attempt = $1 AND kind = 'FAILED'",
+          [lost],
+        );
+        expect(ev.rows).toEqual([{ code: "LOST", old: true }]);
+        // with the threshold at one failure, counting it would have switched purchases off; it started before the good run
+        const on = (await q("SELECT enabled FROM core.system_switch WHERE name = 'purchases'")).rows[0] as {
+          enabled: boolean;
+        };
+        expect(on.enabled).toBe(true);
+        const alert = (
+          await q(
+            "SELECT payload FROM audit.outbox WHERE type = 'reconciliation_failed' ORDER BY id DESC LIMIT 1",
+          )
+        ).rows[0] as {
+          payload: { consecutiveFailures: number };
+        };
+        expect(alert.payload.consecutiveFailures).toBe(0);
+      } finally {
+        await fresh.drop();
+      }
+    });
+
+    it("US-58: the status says WHY purchases are off: MISMATCH for a mismatch, RUN_FAILED for a failing reconciliation", async () => {
+      const fresh = await createTestDatabase({ poolSize: 4 });
+      try {
+        const a = await user(fresh.pool);
+        await fresh.pool.query("UPDATE core.user_profile SET role = 'SUPER_ADMIN' WHERE id = $1", [a.userId]);
+        const reason = async () => (await asStatus(fresh, a)).purchases;
+        expect(await reason()).toMatchObject({ enabled: true, offByReconciliation: false, offReason: null });
+        // a mismatch (a grant record that differs from its journal)
+        await plant(fresh.pool, (c) =>
+          c.query(
+            "UPDATE ledger.grant_record SET amount = amount + 1 WHERE user_id = $1 AND type = 'STARTER'",
+            [a.userId],
+          ),
+        );
+        await reconciliationStep(fresh.pool);
+        expect(await reason()).toMatchObject({
+          enabled: false,
+          offByReconciliation: true,
+          offReason: "MISMATCH",
+        });
+        // repaired and switched on again by hand; then the reconciliation itself fails three times (span 0)
+        await plant(fresh.pool, (c) =>
+          c.query(
+            "UPDATE ledger.grant_record SET amount = amount - 1 WHERE user_id = $1 AND type = 'STARTER'",
+            [a.userId],
+          ),
+        );
+        await fresh.pool.query(
+          "UPDATE core.system_switch SET enabled = true, updated_at = clock_timestamp() WHERE name = 'purchases'",
+        );
+        await fresh.pool.query(
+          `INSERT INTO core.config_version (values, effective_from, note)
+           SELECT values || '{"reconciliation_failure_min_span_seconds":"0"}'::jsonb, now() - interval '1 second', 'test'
+             FROM core.config_version ORDER BY id DESC LIMIT 1`,
+        );
+        for (let i = 0; i < 3; i++)
+          await expect(reconciliationStep(fresh.pool, { statementTimeout: "1ms" })).rejects.toBeTruthy();
+        expect(await reason()).toMatchObject({
+          enabled: false,
+          offByReconciliation: true,
+          offReason: "RUN_FAILED",
+        });
       } finally {
         await fresh.drop();
       }

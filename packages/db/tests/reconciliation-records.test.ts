@@ -1,7 +1,10 @@
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  CRORE,
   checkout,
+  LAKH,
+  merchantCoupon,
   type ProductFixture,
   payFor,
   product,
@@ -229,7 +232,7 @@ describe("reconciliation: the people inside record-backed journals, and the arit
   });
 
   describe("major 2: the arithmetic of an order", () => {
-    it("US-58: the buyer overcharged (fee, total, buyer debit and sink all raised together) is ORDER_ARITHMETIC", async () => {
+    it("US-58: the buyer overcharged (fee, total, buyer debit and sink all raised together) is ORDER_ARITHMETIC and ORDER_PRICING (the fee is no longer its lines' fee)", async () => {
       const p = await purchase();
       await planted(
         [
@@ -264,7 +267,7 @@ describe("reconciliation: the people inside record-backed journals, and the arit
           ],
           wallet(p.buyer.ledgerAccountId, 100000),
         ],
-        ["ORDER_ARITHMETIC"],
+        ["ORDER_ARITHMETIC", "ORDER_PRICING"],
       );
     });
 
@@ -392,5 +395,104 @@ describe("reconciliation: the people inside record-backed journals, and the arit
     );
     expect(rows[0]?.def).toMatch(/\(target_id\)/);
     expect(rows[0]?.def).toMatch(/WHERE \(target_type = 'journal'/);
+  });
+
+  describe("review 3, minor 9: the pricing rules of an order, re-checked", () => {
+    it("control: a merchant coupon purchase, a platform coupon purchase and a seed purchase reconcile clean", async () => {
+      const coupon = await merchantCoupon(pool, shop, { percent: 10 });
+      const buyer = await user(pool);
+      await payFor(pool, buyer, await checkout(pool, buyer, [stocked], standard(shop), coupon.code));
+      const seedLamp = await product(pool, { mode: "UNLIMITED_SEED", pricePaise: 1_000n * RUPEE });
+      const seedBuyer = await user(pool);
+      await payFor(pool, seedBuyer, await checkout(pool, seedBuyer, [seedLamp], standard("SEED")));
+      const campaignId = uuidv7();
+      const couponId = uuidv7();
+      const code = `PRICE${couponId
+        .replaceAll("-", "")
+        .slice(-8)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "X")}`;
+      const from = new Date(Date.now() - 86_400_000).toISOString();
+      const to = new Date(Date.now() + 30 * 86_400_000).toISOString();
+      await pool.query(
+        `INSERT INTO core.promo_campaign (id, name, budget_paise, spent_paise, status, starts_at, ends_at)
+         VALUES ($1, 'Pricing control', $2, 0, 'ACTIVE', $3, $4)`,
+        [campaignId, (100n * CRORE).toString(), from, to],
+      );
+      await pool.query(
+        `INSERT INTO core.coupon (id, scope, campaign_id, code_normalised, code_generated, kind, value, min_spend_paise,
+                                  starts_at, ends_at, is_public, status)
+         VALUES ($1, 'PLATFORM', $2, $3, false, 'FLAT', $4, 0, $5, $6, true, 'ACTIVE')`,
+        [couponId, campaignId, code, (1n * LAKH).toString(), from, to],
+      );
+      const buyer3 = await user(pool);
+      await payFor(pool, buyer3, await checkout(pool, buyer3, [stocked], standard(shop), code));
+      expect(await terms()).toEqual([]);
+    });
+
+    it("US-58: an order line whose list price is not its product version's price is ORDER_PRICING", async () => {
+      const p = await purchase();
+      const { rows } = await pool.query<{ v: string }>(
+        "SELECT product_version_id AS v FROM core.order_line WHERE seller_order_id = $1",
+        [p.so],
+      );
+      const v = rows[0]?.v ?? "";
+      await planted(
+        [["UPDATE core.product_version SET price_paise = price_paise + 100 WHERE id = $1", [v]]],
+        [["UPDATE core.product_version SET price_paise = price_paise - 100 WHERE id = $1", [v]]],
+        ["ORDER_PRICING"],
+      );
+    });
+
+    it("US-58: a line fee that is not the fee rule's (and the seller order's fee with it) is ORDER_PRICING", async () => {
+      const p = await purchase();
+      await planted(
+        [
+          ["UPDATE core.order_line SET fee_paise = fee_paise + 1000 WHERE seller_order_id = $1", [p.so]],
+          [
+            "UPDATE core.seller_order SET fee_paise = fee_paise + 1000, net_paise = net_paise - 1000 WHERE id = $1",
+            [p.so],
+          ],
+          ["UPDATE ledger.posting SET amount = amount - 1000 WHERE seller_order_id = $1", [p.so]],
+          [
+            "UPDATE ledger.posting SET amount = amount + 1000 WHERE journal_id = $1 AND account_id = $2",
+            [p.journal, SINK],
+          ],
+          wallet(shop.owner.ledgerAccountId, -1000),
+        ],
+        [
+          ["UPDATE core.order_line SET fee_paise = fee_paise - 1000 WHERE seller_order_id = $1", [p.so]],
+          [
+            "UPDATE core.seller_order SET fee_paise = fee_paise - 1000, net_paise = net_paise + 1000 WHERE id = $1",
+            [p.so],
+          ],
+          ["UPDATE ledger.posting SET amount = amount + 1000 WHERE seller_order_id = $1", [p.so]],
+          [
+            "UPDATE ledger.posting SET amount = amount - 1000 WHERE journal_id = $1 AND account_id = $2",
+            [p.journal, SINK],
+          ],
+          wallet(shop.owner.ledgerAccountId, 1000),
+        ],
+        ["ORDER_PRICING"],
+      );
+    });
+
+    it("US-58: a seller discount with no coupon redemption behind it is ORDER_PRICING", async () => {
+      const p = await purchase();
+      await planted(
+        [["UPDATE core.seller_order SET seller_discount_paise = 100 WHERE id = $1", [p.so]]],
+        [["UPDATE core.seller_order SET seller_discount_paise = 0 WHERE id = $1", [p.so]]],
+        { contains: "ORDER_PRICING" },
+      );
+    });
+
+    it("US-58: a platform discount that is not the platform redemption's is ORDER_PRICING", async () => {
+      const p = await purchase();
+      await planted(
+        [["UPDATE core.seller_order SET platform_discount_paise = 100 WHERE id = $1", [p.so]]],
+        [["UPDATE core.seller_order SET platform_discount_paise = 0 WHERE id = $1", [p.so]]],
+        { contains: "ORDER_PRICING" },
+      );
+    });
   });
 });
