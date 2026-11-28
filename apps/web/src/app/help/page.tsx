@@ -2,10 +2,16 @@ import { Heading, Text } from "@delulu/ui";
 import type { Metadata } from "next";
 import { HelpArticle } from "../_components/help/HelpArticle";
 import { ShopShell } from "../_components/ShopShell";
+import { socialTags } from "../_lib/seo";
+
+const DESCRIPTION =
+  "How fictional money, delivery, payments, selling, reviews and privacy work on DeluluMart.";
 
 export const metadata: Metadata = {
   title: "Help centre",
-  description: "How fictional money, delivery, payments, selling, reviews and privacy work on DeluluMart.",
+  description: DESCRIPTION,
+  alternates: { canonical: "/help" },
+  ...socialTags({ title: "Help centre", description: DESCRIPTION, path: "/help" }),
 };
 
 /** Public and the same for everyone. */

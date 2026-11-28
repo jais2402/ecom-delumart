@@ -10,6 +10,7 @@ import { ShopShell } from "../_components/ShopShell";
 export const metadata: Metadata = {
   title: "Delulu Plus",
   description: "Free Standard and Express delivery, half-price Zap and a profile badge, for fictional money.",
+  alternates: { canonical: "/membership" },
 };
 
 /**
