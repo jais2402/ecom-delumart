@@ -4,5 +4,8 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm build",
   "regions": ["bom1"],
-  "crons": [{ "path": "/api/cron/daily", "schedule": "17 21 * * *" }]
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "17 21 * * *" },
+    { "path": "/api/cron/reconcile", "schedule": "47 21 * * *" }
+  ]
 }

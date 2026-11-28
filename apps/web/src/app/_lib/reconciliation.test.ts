@@ -88,3 +88,16 @@ describe("US-58: what the Reconciliation page says about the real interval and a
     expect(isStale(undefined, 90_000, t)).toBe(false);
   });
 });
+
+describe("US-58: the console banner for a reconciliation that has gone quiet", () => {
+  it("shows only for a stale status, names the last run, and says nothing otherwise", async () => {
+    const { staleBannerText } = await import("./reconciliation");
+    expect(staleBannerText({ status: "stale", lastRunAt: "2026-11-26T03:00:00Z" })).toMatch(
+      /has not run since .*Nothing is checking the books/,
+    );
+    expect(staleBannerText({ status: "stale", lastRunAt: null })).toMatch(/has not run\./);
+    for (const status of ["ok", "mismatch", "never"] as const)
+      expect(staleBannerText({ status, lastRunAt: null }), status).toBeNull();
+    expect(staleBannerText(undefined)).toBeNull();
+  });
+});

@@ -124,7 +124,7 @@ async function signInAndOnboard(page, address) {
   );
 }
 
-/** Runs the signed jobs endpoint once (the owner-only local helper; nothing is waiting, so it only runs the jobs). */
+/** Runs the signed jobs endpoint and the reconciliation route once (the owner-only local helper; nothing is waiting, so the jobs only run their steps). */
 function runJobs() {
   execSync("pnpm dev:expedite-admin-actions", {
     cwd: REPO,
@@ -231,7 +231,7 @@ try {
     await noOverflowAt320(admin, "/console/reconciliation");
     const health = await call(admin, "GET", "/api/v1/admin/health");
     assert.equal(health.body.reconciliation.status, "mismatch");
-    assert.deepEqual(health.body.reconciliation.failingTerms, ["GRANTS"]);
+    assert.deepEqual(health.body.reconciliation.failingTerms, ["GRANTS", "JOURNAL_LEGS_MATCH_RECORDS"]);
     assert.equal(health.body.reconciliation.purchasesEnabled, false);
   });
 

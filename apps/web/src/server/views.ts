@@ -811,6 +811,8 @@ export function adminStatusView(s: AdminStatus) {
       updatedAt: isoOrNull(s.purchases.updatedAt),
       offByReconciliation: s.purchases.offByReconciliation,
     },
+    // 0133: where the newest reconciliation run stands (the console banner shows `stale`)
+    reconciliation: { status: s.reconciliation.status, lastRunAt: s.reconciliation.lastRunAt },
     moderationOverdue: {
       count: s.moderationOverdue.count,
       oldestAgeSeconds: s.moderationOverdue.oldestAgeSeconds,

@@ -5,9 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatWhen } from "../../_lib/admin-actions";
 import { api } from "../../_lib/api";
 import {
-  durationText,
   frequencyText,
-  isStale,
   type ReconciliationResponse,
   type ReconciliationRunItem,
   runSummary,
@@ -30,6 +28,7 @@ export function ReconciliationScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusVersion, setStatusVersion] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -62,7 +61,8 @@ export function ReconciliationScreen() {
     setError(null);
     try {
       await api("/api/v1/admin/switches/purchases", { method: "POST", body: { enabled: true, reason } });
-      setNotice("Purchases are back on. The next jobs run checks the books again.");
+      setNotice("Purchases are back on. The next reconciliation run checks the books again.");
+      setStatusVersion((v) => v + 1); // the banner in the frame reads the status again
       await load();
     } catch (e) {
       setError(studioErrorText(e));
@@ -75,7 +75,7 @@ export function ReconciliationScreen() {
   const off = !data.purchases.enabled;
 
   return (
-    <ConsoleFrame current="/console/reconciliation">
+    <ConsoleFrame current="/console/reconciliation" statusVersion={statusVersion} bannerLink={false}>
       <div className="flex flex-col gap-6">
         <PageHeading>Reconciliation</PageHeading>
         <Text size="sm" muted>
@@ -89,12 +89,6 @@ export function ReconciliationScreen() {
           {notice ?? ""}
         </span>
         {notice ? <Alert tone="success">{notice}</Alert> : null}
-        {isStale(latest, data.staleSeconds, Date.now()) ? (
-          <Alert tone="warning" title="The reconciliation has not run lately">
-            The last check was more than {durationText(data.staleSeconds)} ago. Check that the daily jobs are
-            running.
-          </Alert>
-        ) : null}
         {data.unreadable > 0 ? (
           <Alert tone="warning">
             {data.unreadable === 1
@@ -135,8 +129,8 @@ export function ReconciliationScreen() {
                 Turn purchases back on
               </Heading>
               <Text size="sm" muted>
-                Do this only after the books are repaired. If they still differ, the next jobs run switches
-                purchases off again.
+                Do this only after the books are repaired. If they still differ, the next reconciliation run
+                switches purchases off again.
               </Text>
               <DecisionForm
                 label="Turn purchases back on"
@@ -158,7 +152,7 @@ export function ReconciliationScreen() {
             rows={data.runs}
             rowKey={(r) => r.id}
             emptyTitle="No runs yet"
-            emptyDescription="The first run happens the next time the jobs run."
+            emptyDescription="The first run happens the next time the daily reconciliation runs."
             columns={[
               { key: "when", header: "When", cell: (r) => formatWhen(r.ranAt) },
               {

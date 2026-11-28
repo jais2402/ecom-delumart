@@ -78,6 +78,19 @@ export function bannerText(purchases: PurchasesSwitchItem | undefined): string |
   return `Purchases are switched off because the daily reconciliation found a mismatch${since}. The Reconciliation page says which identity broke. Repair the books, then turn purchases back on there.`;
 }
 
+/** Where the newest reconciliation run stands, as GET /api/v1/admin/status answers it (0133). */
+export interface ReconciliationStanding {
+  status: "ok" | "mismatch" | "stale" | "never";
+  lastRunAt: string | null;
+}
+
+/** The banner when the daily reconciliation has gone quiet; null otherwise. */
+export function staleBannerText(r: ReconciliationStanding | undefined): string | null {
+  if (r?.status !== "stale") return null;
+  const since = r.lastRunAt ? ` since ${formatWhen(r.lastRunAt)}` : "";
+  return `The daily reconciliation has not run${since}. Nothing is checking the books until it does: check that the daily jobs are running.`;
+}
+
 /** "an hour", "30 minutes", "a day": a whole number of seconds in the words a person would use. */
 export function durationText(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "an unknown time";

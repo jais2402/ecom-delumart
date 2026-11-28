@@ -16,10 +16,16 @@ export function cronAuthorized(header: string | null, secret: string | null): bo
   return timingSafeEqual(given, expected);
 }
 
-/** A request to POST /api/internal/jobs/run signed exactly as an external scheduler signs it. */
-export function signedJobsRequest(appOrigin: string, key: Uint8Array, nowMs: number, body = "{}"): Request {
+/** A signed request to one of the internal endpoints, signed exactly as an external scheduler signs it. */
+export function signedInternalRequest(
+  appOrigin: string,
+  path: string,
+  key: Uint8Array,
+  nowMs: number,
+  body = "{}",
+): Request {
   const timestamp = String(Math.floor(nowMs / 1000));
-  return new Request(`${appOrigin}/api/internal/jobs/run`, {
+  return new Request(`${appOrigin}${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -28,4 +34,9 @@ export function signedJobsRequest(appOrigin: string, key: Uint8Array, nowMs: num
     },
     body,
   });
+}
+
+/** A request to POST /api/internal/jobs/run signed exactly as an external scheduler signs it. */
+export function signedJobsRequest(appOrigin: string, key: Uint8Array, nowMs: number, body = "{}"): Request {
+  return signedInternalRequest(appOrigin, "/api/internal/jobs/run", key, nowMs, body);
 }

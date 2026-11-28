@@ -6,7 +6,7 @@ import * as switches from "../src/app/api/v1/admin/switches/[name]/route";
 import { startTestApp, type TestApp } from "./helpers/app";
 import { arr, Browser, type CallResult, str } from "./helpers/browser";
 import { checkout, player, R } from "./helpers/flows";
-import { makeAdmin, runJobsReport, userIdOf } from "./helpers/studio";
+import { makeAdmin, runReconcile, userIdOf } from "./helpers/studio";
 
 /**
  * The daily reconciliation through the jobs endpoint and the console routes (migrations 0130 and 0131; execution plan
@@ -87,9 +87,9 @@ describe("the jobs run reconciles; a mismatch switches purchases off and the con
   it("US-58: a clean run is reported, stored and shown in the history and in the health answer", async () => {
     const before = await healthOf(admin);
     expect(before.json.reconciliation).toMatchObject({ status: "never", lastRunAt: null, failingTerms: [] });
-    const { status: code, report } = await runJobsReport();
+    const { status: code, report } = await runReconcile();
     expect(code).toBe(200);
-    expect(report.reconciliation).toMatchObject({
+    expect(report).toMatchObject({
       skipped: false,
       ok: true,
       failingTerms: [],
@@ -104,8 +104,8 @@ describe("the jobs run reconciles; a mismatch switches purchases off and the con
     expect(h.json.reconciliation).toMatchObject({ status: "ok", failingTerms: [], purchasesEnabled: true });
     expect(str(h.json.reconciliation?.lastRunAt)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     // run again at once: skipped (the last run was ok and is recent), no second record
-    const again = await runJobsReport();
-    expect(again.report.reconciliation).toMatchObject({ skipped: true, ok: true });
+    const again = await runReconcile();
+    expect(again.report).toMatchObject({ skipped: true, ok: true });
     expect(arr((await get(admin)).json.runs)).toHaveLength(1);
   });
 
@@ -142,16 +142,20 @@ describe("the jobs run reconciles; a mismatch switches purchases off and the con
          SELECT values || '{"reconciliation_min_interval_seconds":"0"}'::jsonb, now() - interval '1 second', 'test'
            FROM core.config_version ORDER BY id DESC LIMIT 1`,
       );
-      const { report } = await runJobsReport();
-      expect(report.reconciliation).toMatchObject({
+      const { report } = await runReconcile();
+      expect(report).toMatchObject({
         skipped: false,
         ok: false,
-        failingTerms: ["MEMBERSHIP_PRICES"],
+        failingTerms: ["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"],
         switchedOff: true,
       });
       const history = await get(admin, "?limit=3");
       const [latest] = arr(history.json.runs);
-      expect(latest).toMatchObject({ ok: false, failingTerms: ["MEMBERSHIP_PRICES"], switchedOff: true });
+      expect(latest).toMatchObject({
+        ok: false,
+        failingTerms: ["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"],
+        switchedOff: true,
+      });
       expect(history.json.purchases).toMatchObject({ enabled: false, offByReconciliation: true });
       // the banner's source and the health answer
       expect((await statusOf(admin)).json.purchases).toMatchObject({
@@ -160,7 +164,7 @@ describe("the jobs run reconciles; a mismatch switches purchases off and the con
       });
       expect((await healthOf(admin)).json.reconciliation).toMatchObject({
         status: "mismatch",
-        failingTerms: ["MEMBERSHIP_PRICES"],
+        failingTerms: ["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"],
         purchasesEnabled: false,
       });
       // purchases are refused while it is off
@@ -188,7 +192,7 @@ describe("the jobs run reconciles; a mismatch switches purchases off and the con
       // no person anywhere in what the console route says
       expect(history.text).not.toContain(memberId);
       // a second run adds a record but no second switch-off
-      await runJobsReport();
+      await runReconcile();
       const after = arr((await get(admin)).json.runs);
       expect(after.filter((r) => JSON.stringify(r.switchedOff) === "true")).toHaveLength(1);
     } finally {
@@ -203,23 +207,64 @@ describe("the jobs run reconciles; a mismatch switches purchases off and the con
     expect(on.status, on.text).toBe(200);
     expect(on.json).toMatchObject({ name: "purchases", enabled: true });
     expect((await get(admin)).json.purchases).toMatchObject({ enabled: true, offByReconciliation: false });
-    const { report } = await runJobsReport();
-    expect(report.reconciliation).toMatchObject({ ok: true, switchedOff: false });
+    const { report } = await runReconcile();
+    expect(report).toMatchObject({ ok: true, switchedOff: false });
     expect((await get(admin)).json.purchases).toMatchObject({ enabled: true });
   });
 });
 
-describe("the reconciliation is not starved by the rest of the jobs run", () => {
-  it("US-58: with the budget already spent, the reconciliation still runs while the budgeted steps do not", async () => {
+describe("the reconciliation has its own routes, apart from the jobs run (review 2, major 3)", () => {
+  it("US-58: the jobs run no longer runs the reconciliation, only the cheap stale check, and still runs with a spent budget", async () => {
     const { runJobs: runJobsDirect } = await import("../src/server/jobs");
     let calls = 0;
     // the first reading fixes the deadline; every later one is long past it
     const now = () => (calls++ === 0 ? 0 : 1_000_000);
     const report = await runJobsDirect({ budgetMs: 1, now });
     expect(report.budgetExhausted).toBe(true);
-    expect(report.reconciliation).not.toBeNull();
-    // the steps that wait for budget did not run
+    expect(report).not.toHaveProperty("reconciliation");
+    expect(report.reconciliationStale).toEqual({ stale: false, alerted: false });
     expect(report.safetyNet).toBeNull();
-    expect(report.ratePurged).toBeNull();
+  });
+
+  it("the check's statement timeout comes from configuration and is below the routes' maxDuration", async () => {
+    const { SERVER_CONFIG } = await import("../src/server/config");
+    const cron = await import("../src/app/api/cron/reconcile/route");
+    const internal = await import("../src/app/api/internal/reconcile/run/route");
+    const seconds = Number(/^(\d+)s$/.exec(SERVER_CONFIG.reconciliation.statementTimeout)?.[1]);
+    expect(Number.isFinite(seconds)).toBe(true);
+    expect(cron.maxDuration).toBe(SERVER_CONFIG.reconciliation.routeMaxDurationSeconds);
+    expect(internal.maxDuration).toBe(SERVER_CONFIG.reconciliation.routeMaxDurationSeconds);
+    expect(seconds).toBeLessThan(cron.maxDuration);
+  });
+
+  it("the internal route refuses an unsigned, a wrongly signed and a stale request, and a body that is not {}", async () => {
+    const internal = await import("../src/app/api/internal/reconcile/run/route");
+    const { JOBS_SIGNATURE_HEADER, JOBS_TIMESTAMP_HEADER, signJobsRequest } = await import(
+      "../src/server/jobs-signature"
+    );
+    const url = "https://app.delulu.test/api/internal/reconcile/run";
+    const none = await internal.POST(new Request(url, { method: "POST", body: "{}" }));
+    expect(none.status).toBe(403);
+    const key = Buffer.from(process.env.JOBS_SIGNING_KEY ?? "", "hex");
+    const signed = (ts: number, body: string, k = key) =>
+      new Request(url, {
+        method: "POST",
+        body,
+        headers: {
+          [JOBS_TIMESTAMP_HEADER]: String(ts),
+          [JOBS_SIGNATURE_HEADER]: signJobsRequest(k, String(ts), body),
+        },
+      });
+    const now = Math.floor(Date.now() / 1000);
+    expect((await internal.POST(signed(now, "{}", Buffer.alloc(32, 1)))).status).toBe(403);
+    expect((await internal.POST(signed(now - 3_600, "{}"))).status).toBe(403);
+    expect((await internal.POST(signed(now, '{"x":1}'))).status).toBe(400);
+  });
+
+  it("the cron route needs the cron secret: 401 without it", async () => {
+    const cron = await import("../src/app/api/cron/reconcile/route");
+    const res = await cron.GET(new Request("https://app.delulu.test/api/cron/reconcile"));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 });

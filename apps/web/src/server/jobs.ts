@@ -13,8 +13,7 @@ import {
   purgeAnalyticsEvents,
   purgeIdempotencyRecords,
   purgeRateCounters,
-  type ReconciliationStepResult,
-  reconciliationStep,
+  reconciliationStaleCheck,
   rollupAnalytics,
   type SafetyNetResult,
   terminateStuckMoneySessions,
@@ -46,12 +45,11 @@ import { env } from "./env";
  *     email to the Super Admin is not built: TODO(email-sender), the database writes the outbox rows.
  *  7. membership notices (migration 0110): the in-app "ends soon" and "ended" records of Delulu Plus, with
  *     the outbox rows and the membership_expired event; benefits stop by the clock whether or not this ran.
- *  0. the daily reconciliation (migrations 0130 and 0132), FIRST and outside the time budget: judges the books in
- *     one snapshot, stores an append-only run record and, on a mismatch, turns the purchases switch OFF (audited,
- *     never on), writes an outbox alert and reports the failing identities by name. A clean run is skipped while
- *     the last was ok and recent, so it is safe on every jobs call. It runs before screening, so a full screening
- *     queue or a spent budget can never keep it from running; its own lock and statement timeouts come from
- *     SERVER_CONFIG.jobs.
+ *  0. the reconciliation's stale check (migration 0133), FIRST and outside the time budget: one indexed read that writes
+ *     ONE outbox alert per episode in which the newest reconciliation run is older than the stale threshold. The
+ *     reconciliation itself is NOT a step of this run (the check reads every posting): it has its own cron route,
+ *     /api/cron/reconcile (apps/web/vercel.json), so it can never use up this budget and this run can never keep it
+ *     from running. See docs/decisions.md #22.
  * Every step is idempotent, so overlapping or repeated runs are safe. The report holds counts only
  * (no listing text, no ids of people).
  */
@@ -68,8 +66,8 @@ export interface JobsReport {
   adminActions: AdminActionsRun | null;
   /** Membership notices written by this run (migration 0110), or null when the step did not run. */
   membershipExpiry: MembershipExpiryRun | null;
-  /** The daily reconciliation (migration 0130): terms by name only, or null when the step did not run. */
-  reconciliation: ReconciliationStepResult | null;
+  /** Whether the daily reconciliation has gone quiet, and whether this run wrote the alert (0133), or null when it failed. */
+  reconciliationStale: { stale: boolean; alerted: boolean } | null;
   ratePurged: number | null;
   idempotencyPurged: number | null;
   terminated: number | null;
@@ -110,7 +108,7 @@ export async function runJobs(options: RunJobsOptions = {}): Promise<JobsReport>
     safetyNet: null,
     adminActions: null,
     membershipExpiry: null,
-    reconciliation: null,
+    reconciliationStale: null,
     ratePurged: null,
     idempotencyPurged: null,
     terminated: null,
@@ -120,14 +118,11 @@ export async function runJobs(options: RunJobsOptions = {}): Promise<JobsReport>
     budgetExhausted: false,
   };
 
-  // 0. the reconciliation: before everything else and not gated by the budget (it is the safety net of the money)
+  // 0. the reconciliation's stale check: before everything else and not gated by the budget (one indexed read)
   try {
-    report.reconciliation = await reconciliationStep(pool, {
-      lockTimeout: SERVER_CONFIG.jobs.reconciliationLockTimeout,
-      statementTimeout: SERVER_CONFIG.jobs.reconciliationStatementTimeout,
-    });
+    report.reconciliationStale = await reconciliationStaleCheck(pool);
   } catch (error) {
-    failed("reconciliation.daily", error);
+    failed("reconciliation.stale", error);
   }
 
   // 1. screening
