@@ -2,6 +2,7 @@ import { REVIEW_RULES } from "@delulu/core";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BYPASS_ATTACKS, NOT_A_CARD_NUMBER } from "../../core/src/screening/attack-cases";
+import { SEPARATOR_ACCEPTS, SEPARATOR_REJECTS } from "../../core/src/screening/separator-cases";
 import { recordEvent } from "../src/analytics";
 import {
   adminReviews,
@@ -337,6 +338,16 @@ describe("ratings and reviews (migration 0078)", () => {
       expect(await save(u, p, 3, "Fine. Great", "It works. Really well. Room ४५.\nक्\u200Dष")).toMatchObject({
         title: "Fine. Great",
       });
+    });
+
+    it("wave 2 review M1/m1: the database backstop refuses card and phone numbers behind any punctuation, CVV/PIN/OTP codes and spelled-out links, and accepts legitimate text", async () => {
+      const check = (body: string) =>
+        pool.query("SELECT core.review_check_input(4, NULL, $1)", [body]).then(
+          () => "ok",
+          (e: { hint?: string }) => e.hint ?? "error",
+        );
+      for (const [body] of SEPARATOR_REJECTS) expect(await check(body), body).toBe("REVIEW_INVALID");
+      for (const body of SEPARATOR_ACCEPTS) expect(await check(body), body).toBe("ok");
     });
   });
 

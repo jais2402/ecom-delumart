@@ -71,8 +71,8 @@ export async function submitContactMessage(
       throw new DomainError("VALIDATION_FAILED", "unknown screening flag");
     }
   }
-  return asWeb(pool, input.authSessionId, (c) =>
-    one<{ id: string }>(c, "SELECT core.contact_submit($1, $2, $3, $4, $5::text[]) AS r", [
+  const r = await asWeb(pool, input.authSessionId, (c) =>
+    one<{ id?: string; refused?: string }>(c, "SELECT core.contact_submit($1, $2, $3, $4, $5::text[]) AS r", [
       input.id,
       input.topic,
       input.message,
@@ -80,6 +80,12 @@ export async function submitContactMessage(
       [...input.flags],
     ]),
   );
+  // the signed-out flood cap answers (so its alert commits) rather than raising (migration 0153)
+  if (r.refused === "RATE_LIMITED") {
+    throw new DomainError("RATE_LIMITED", "Too many messages right now. Try again later.");
+  }
+  if (typeof r.id !== "string") throw new Error("contact_submit returned no id");
+  return { id: r.id };
 }
 
 export function adminContactMessages(

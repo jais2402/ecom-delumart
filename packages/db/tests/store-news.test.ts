@@ -2,6 +2,7 @@ import { DomainError, isInternalPath, STORE_NEWS_RULES } from "@delulu/core";
 import fc from "fast-check";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SEPARATOR_ACCEPTS, SEPARATOR_REJECTS } from "../../core/src/screening/separator-cases";
 import { adminActions, cancelAdminAction, executeDueAdminActions } from "../src/admin-actions";
 import { adminStoreNews, proposeStoreNews, proposeStoreNewsClear, publicStoreNews } from "../src/store-news";
 import { user } from "./checkout-fixtures";
@@ -157,6 +158,14 @@ describe("store news (migration 0151; decision 27)", () => {
       } finally {
         await pool.query("UPDATE auth.sessions SET created_at = now() WHERE id = $1", [admin.authSessionId]);
       }
+    });
+
+    it("wave 2 review M1/m1: the text backstop refuses card and phone numbers behind any punctuation, CVV/PIN/OTP codes and spelled-out links, and accepts legitimate text", async () => {
+      const problem = async (text: string) =>
+        (await pool.query<{ p: string | null }>("SELECT core.store_news_text_problem($1) AS p", [text]))
+          .rows[0]?.p;
+      for (const [text] of SEPARATOR_REJECTS) expect(await problem(text), text).not.toBeNull();
+      for (const text of SEPARATOR_ACCEPTS) expect(await problem(text), text).toBeNull();
     });
 
     it("wave 2: the database refuses over-long text, hidden characters, contact details and links in the text, and an external link (backstop of the screening)", async () => {
