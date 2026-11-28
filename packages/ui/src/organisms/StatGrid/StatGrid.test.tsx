@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { Package } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { StatGrid } from "./StatGrid";
 
@@ -19,5 +20,10 @@ describe("StatGrid", () => {
     render(<StatGrid stats={stats} />);
     expect(screen.getByText("+4 vs last week")).toBeInTheDocument();
     expect(screen.getByText("As of 9:00 am")).toBeInTheDocument();
+  });
+  it("draws a decorative icon without changing the accessible text", () => {
+    const { container } = render(<StatGrid stats={[{ label: "Orders", value: "42", icon: Package }]} />);
+    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Orders42");
   });
 });

@@ -40,6 +40,7 @@ export * from "./PassportStepCard";
 export * from "./PhoneForm";
 export * from "./PinSetupForm";
 export * from "./PlaceTable";
+export * from "./PortalNav";
 export * from "./ProductCard";
 export * from "./ProductGrid";
 export * from "./ProductRail";
