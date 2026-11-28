@@ -187,21 +187,19 @@ try {
   await step("Buy now opens checkout; Standard delivery", async () => {
     await page.getByRole("button", { name: "Buy now" }).click();
     await page.waitForURL(/\/checkout\//);
-    await page.getByRole("heading", { level: 2, name: "Delivery speed" }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "Delivery", exact: true }).waitFor();
     await page.getByRole("radio", { name: /Standard/ }).check();
     await noOverflow(page, "checkout: speed");
-    await page.getByRole("button", { name: "Continue to payment" }).click();
   });
 
   await step("payment method: Delulu Card", async () => {
-    await page.getByRole("heading", { level: 2, name: "Payment method" }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "Payment", exact: true }).waitFor();
     await page.getByRole("radio", { name: /Delulu Card/ }).check();
     await noOverflow(page, "checkout: payment");
-    await page.getByRole("button", { name: "Review your order" }).click();
   });
 
-  await step("review shows the summary, balance after and the fiction label", async () => {
-    await page.getByRole("heading", { level: 2, name: "Review your order" }).waitFor();
+  await step("the page shows the summary, balance after and the fiction label", async () => {
+    await page.getByRole("region", { name: "Order summary" }).waitFor();
     await page.getByText("Balance after").waitFor();
     await page.getByText("Fictional money", { exact: false }).first().waitFor();
     await noOverflow(page, "checkout: review");

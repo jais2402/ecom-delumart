@@ -5,9 +5,13 @@ import {
   BalancePill,
   Breadcrumbs,
   Button,
+  CardIcon,
   CardNumber,
+  CheckoutSection,
   CouponInput,
+  CouponRow,
   DeliveryOption,
+  DeliverySpeedCard,
   Dialog,
   EmptyState,
   FormField,
@@ -15,6 +19,7 @@ import {
   MediaRow,
   Pagination,
   Panel,
+  PaymentMethodCard,
   PaymentMethodOption,
   PinField,
   PriceBlock,
@@ -29,6 +34,7 @@ import {
   TabsList,
   TabsTrigger,
   TimelineItem,
+  TruckIcon,
 } from "@delulu/ui";
 import { useState } from "react";
 import { Level, Specimen } from "./Specimen";
@@ -88,6 +94,43 @@ export function MoleculesSection() {
             disabled
           />
         </div>
+      </Specimen>
+      <Specimen title="DeliverySpeedCard">
+        <div className="grid w-full gap-3 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+          <DeliverySpeedCard
+            name="ds-speed"
+            speedName="Standard"
+            arrival="Arrives in about 24 hours"
+            defaultChecked
+          />
+          <DeliverySpeedCard
+            name="ds-speed"
+            speedName="Express"
+            arrival="Arrives in about 2 hours"
+            feePaise={100_00n}
+          />
+        </div>
+      </Specimen>
+      <Specimen title="PaymentMethodCard">
+        <PaymentMethodCard
+          name="ds-pay-card"
+          icon={CardIcon}
+          methodName="Delulu Card"
+          description="You will enter your game PIN."
+          checked
+          readOnly
+          className="w-full"
+        >
+          <p className="text-sm text-fg-muted">The method's own step opens here.</p>
+        </PaymentMethodCard>
+      </Specimen>
+      <Specimen title="CheckoutSection">
+        <CheckoutSection title="Delivery" icon={TruckIcon} className="w-full">
+          <p className="text-fg-muted">A white rounded card with a round icon badge.</p>
+        </CheckoutSection>
+      </Specimen>
+      <Specimen title="CouponRow">
+        <CouponRow onApply={() => {}} className="w-full" />
       </Specimen>
       <Specimen title="PaymentMethodOption">
         <div className="flex w-full flex-col gap-2">

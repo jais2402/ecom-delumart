@@ -290,8 +290,6 @@ try {
       await buyer.getByRole("button", { name: "Check out" }).click();
       await buyer.waitForURL(/\/checkout\//);
       await buyer.getByRole("radio", { name: /Bank balance/ }).check();
-      await buyer.getByRole("button", { name: "Review your order" }).click();
-      await buyer.getByRole("heading", { level: 2, name: "Review your order" }).waitFor();
       await buyer.getByRole("button", { name: "Pay now" }).click();
       await buyer.waitForURL(/\/orders\//, { timeout: 30_000 });
       await buyer.getByRole("heading", { level: 1, name: "Order placed" }).waitFor();

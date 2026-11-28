@@ -8,7 +8,8 @@ const templates = [
   },
   {
     name: "CheckoutLayout",
-    slots: "steps on top; main content and an order summary aside that stacks on mobile.",
+    slots:
+      "a title, then one page of section cards beside a sticky order summary that stacks below them on mobile.",
   },
   { name: "PortalLayout", slots: "Partner Portal: sidebar navigation, top bar and main." },
   { name: "ConsoleLayout", slots: "Commerce Console: sidebar navigation, top bar and main." },

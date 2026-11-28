@@ -4,8 +4,9 @@ import { rupees } from "@delulu/core";
 import {
   AddressCard,
   BankChallenge,
+  Button,
   CartLines,
-  CheckoutSteps,
+  CheckoutSummary,
   type DataColumn,
   DataTable,
   FilterPanel,
@@ -140,8 +141,17 @@ export function OrganismsSection() {
           totalPaise={2_800_00n}
         />
       </Specimen>
-      <Specimen title="CheckoutSteps">
-        <CheckoutSteps current={2} />
+      <Specimen title="CheckoutSummary">
+        <CheckoutSummary
+          className="w-full"
+          itemCount={1}
+          itemsTotalPaise={2_000_00n}
+          deliveryFeePaise={0n}
+          totalPaise={2_000_00n}
+          items={[{ id: "a", name: "Pocket Comet", hue: 220, note: "Sold by DeluluMart Originals" }]}
+          changeHref="/cart"
+          cta={<Button variant="ctaStrong">Pay now</Button>}
+        />
       </Specimen>
       <Specimen title="BankChallenge">
         <BankChallenge

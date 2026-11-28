@@ -281,15 +281,18 @@ try {
   await step("check out with Bank balance; the review lists each seller group", async () => {
     await page.getByRole("button", { name: "Check out" }).click();
     await page.waitForURL(/\/checkout\//);
-    await page.getByRole("heading", { level: 2, name: "Payment method" }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "Payment", exact: true }).waitFor();
     await page.getByRole("radio", { name: /Bank balance/ }).check();
-    await page.getByRole("button", { name: "Review your order" }).click();
-    await page.getByRole("heading", { level: 2, name: "Review your order" }).waitFor();
-    const review = page.getByRole("region", { name: "Items in this order" });
-    await review.waitFor();
-    await review.getByText("Order total").waitFor();
-    await review.getByText("Delivery speed").first().waitFor();
-    for (const p of products.slice(0, 2)) await review.getByText(p.name).first().waitFor();
+    // one page: the delivery section lists each seller group with its speed, the summary lists the items
+    const delivery = page.getByRole("region", { name: "Delivery", exact: true });
+    await delivery
+      .getByText(/Delivery speed/)
+      .first()
+      .waitFor();
+    const summary = page.getByRole("region", { name: "Order summary" });
+    await summary.getByText("Total", { exact: true }).waitFor();
+    const items = summary.getByRole("region", { name: "Items" });
+    for (const p of products.slice(0, 2)) await items.getByText(p.name).first().waitFor();
     await page.getByText("Balance after").waitFor();
     await noOverflow(page, "checkout review (390)");
     await page.setViewportSize({ width: 320, height: 800 });
