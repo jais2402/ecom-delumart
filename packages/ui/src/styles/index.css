@@ -93,6 +93,24 @@
       padding-bottom: 6rem;
     }
   }
+  /* The notice bar (NoticeBar) sits above whatever fixed bars the page has, so it never covers them.
+     It reads --notice-bar-bottom, set here from the bars present: tab bar, then quick cart. */
+  @media (max-width: 767.98px) {
+    body:has([data-tab-bar]) {
+      --notice-bar-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+    }
+    body:has([data-quick-cart="all"]) {
+      --notice-bar-bottom: calc(8rem + env(safe-area-inset-bottom));
+    }
+    body:has([data-price-bar]) {
+      --notice-bar-bottom: calc(12rem + env(safe-area-inset-bottom));
+    }
+  }
+  @media (min-width: 768px) {
+    body:has([data-quick-cart]) {
+      --notice-bar-bottom: 6rem;
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
     [data-quick-cart] {
       animation: dd-slide-up 200ms ease-out;

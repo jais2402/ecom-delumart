@@ -219,7 +219,28 @@ export const PRIVACY: PolicyDocument = {
       id: "cookies",
       title: "Cookies and browser storage",
       blocks: [
-        "[List of cookies and browser storage used, and what each is for: to be completed from the build.]",
+        "[Draft for legal review: this list describes what the build sets in your browser today. A qualified person must check it, and the retention wording, before any real user is invited.] DeluluMart uses only what is needed to sign you in, keep your cart and keep the site secure, plus privacy-first usage statistics that hold no personal data. Nothing is used for advertising, and nothing is shared with other sites.",
+        "Cookies. Set by DeluluMart's own server only. Each is HttpOnly (the page's scripts cannot read it) and SameSite=Lax, and has no Domain, so it is sent to DeluluMart and nowhere else. On the live site the names start with __Host-.",
+        {
+          list: [
+            "Sign-in session (dm_session): keeps you signed in. It holds a random identifier, never your name or email. Set when you sign in; lasts up to 7 days; removed when you sign out.",
+            "Security token (dm_csrf): stops another site from sending a form or payment in your name. It holds a random token. Set when you sign in or first send a form; lasts up to 7 days.",
+            "Sign-in step (dm_auth_flow): remembers the sign-in you started so that the same browser finishes it. It holds sealed random values, no personal data. Set when you start to sign in; lasts 15 minutes.",
+          ],
+        },
+        "Browser storage. Kept on your device and never read by DeluluMart's server.",
+        {
+          list: [
+            "Cart (localStorage, dm.cart.v1): the product ids in your cart while you are signed out. It is merged into your account's cart when you sign in. Kept until you remove the items or clear site data.",
+            "Recently viewed (sessionStorage, dm.recent.v1): the product ids you opened in this tab, for the Recently viewed row. Cleared when the tab closes. Not stored when your browser asks not to be tracked.",
+            "Checkout in progress (sessionStorage, dm.checkout.<id>): the prices and names shown at checkout, so that a reload still works. Cleared when the tab closes. It never holds a PIN or a code.",
+            "Creator message (localStorage, dm.creator-celebrated.<date>): remembers that you have seen the message that creator access is unlocked. Kept until you clear site data.",
+            "Results layout (localStorage, dm.view.v1): grid or list, once you choose a layout on category and search pages. Kept until you clear site data.",
+            "This notice (localStorage, dm.notice.cookies.v1): remembers that you dismissed the cookie and storage notice. Kept until you clear site data.",
+          ],
+        },
+        "Usage statistics. These set no cookie and use no browser storage. The server counts events such as pages viewed, using a key that is made from your connection and device and changes every day, so a past day's keys cannot be worked out again. Names, email addresses, phone numbers, addresses and card numbers are not recorded. [Exact method and wording to be confirmed by the privacy reviewer.]",
+        "Turning statistics off. If your browser sends Global Privacy Control or Do Not Track, nothing is recorded for you. When you are signed in you can also switch on the research opt-out on your Profile (see the research notice). Blocking or clearing the cookies above signs you out and may stop sign-in and forms from working.",
       ],
     },
     {

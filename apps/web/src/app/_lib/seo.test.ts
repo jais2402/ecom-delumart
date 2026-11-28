@@ -4,6 +4,7 @@ import {
   absoluteUrl,
   availabilityOf,
   breadcrumbJsonLd,
+  faqJsonLd,
   jsonLdString,
   metaDescription,
   productJsonLd,
@@ -59,6 +60,25 @@ describe("jsonLdString", () => {
     expect(text).not.toContain("</script");
     expect(text).not.toContain(" ");
     expect(JSON.parse(text)).toEqual(hostile);
+  });
+});
+
+describe("faqJsonLd", () => {
+  it("is a FAQPage with one Question and accepted Answer per entry, and survives the script escaping", () => {
+    const data = faqJsonLd([
+      { question: "Is it real?", answer: "No. </script> Nothing ships." },
+      { question: "Why?", answer: "Fun." },
+    ]);
+    expect(data["@type"]).toBe("FAQPage");
+    expect(data.mainEntity).toHaveLength(2);
+    expect(data.mainEntity[0]).toEqual({
+      "@type": "Question",
+      name: "Is it real?",
+      acceptedAnswer: { "@type": "Answer", text: "No. </script> Nothing ships." },
+    });
+    const text = jsonLdString(data);
+    expect(text).not.toContain("</script");
+    expect(JSON.parse(text)).toEqual(data);
   });
 });
 

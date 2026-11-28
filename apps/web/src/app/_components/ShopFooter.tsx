@@ -24,6 +24,7 @@ const GROUPS: readonly FooterGroup[] = [
     title: "Help and policies",
     links: [
       { label: "Help centre", href: "/help" },
+      { label: "Contact us", href: "/contact" },
       { label: "Terms of use (draft)", href: "/legal/terms" },
       { label: "Privacy notice (draft)", href: "/legal/privacy" },
       { label: "Research use (draft)", href: "/legal/research" },

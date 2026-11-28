@@ -1,6 +1,6 @@
 "use client";
 
-import { Heading, NoResults, ProductGrid, SearchBar, SortMenu } from "@delulu/ui";
+import { Heading, NoResults, ProductGrid, SearchBar, SortMenu, ViewToggle } from "@delulu/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
 import { CATEGORIES } from "../../data/seed-catalog";
@@ -15,6 +15,7 @@ import { closestNames } from "../_lib/search-suggestions";
 import { isSortKey, SORT_OPTIONS, sortItems } from "../_lib/sort-items";
 import { useBrowseFilters } from "../_lib/use-browse-filters";
 import { usePublicCatalog } from "../_lib/use-public-catalog";
+import { useBrowseView } from "../_lib/view-mode";
 
 export function SearchResults({
   products: initial,
@@ -30,6 +31,7 @@ export function SearchResults({
   const router = useRouter();
   const query = useSearchParams().get("q") ?? "";
   const { filters, change, reset } = useBrowseFilters();
+  const [view, setView] = useBrowseView();
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -90,11 +92,14 @@ export function SearchResults({
             : "Type a name or a hook."}
         </p>
         {query && results.length > 1 ? (
-          <SortMenu
-            options={SORT_OPTIONS}
-            value={filters.sort}
-            onChange={(key) => isSortKey(key) && change({ sort: key })}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <ViewToggle value={view} onChange={setView} />
+            <SortMenu
+              options={SORT_OPTIONS}
+              value={filters.sort}
+              onChange={(key) => isSortKey(key) && change({ sort: key })}
+            />
+          </div>
         ) : null}
       </div>
       {query && results.length === 0 ? (
@@ -105,6 +110,7 @@ export function SearchResults({
           <ProductGrid
             items={shown}
             label="Search results"
+            layout={view}
             headingLevel={2}
             emptyTitle="No products match these filters"
             emptyDescription="Clear a filter or widen the price range."
