@@ -7,6 +7,7 @@ export * from "./experiments/index";
 export * from "./fulfilment/index";
 export * from "./identity/index";
 export * from "./ledger/index";
+export * from "./ledger/reconciliation";
 export * from "./listing/index";
 export * from "./membership/index";
 export * from "./money/index";
