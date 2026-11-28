@@ -90,6 +90,11 @@ export function actionSentence(a: Pick<AdminActionItem, "kind" | "key" | "value"
     const name = typeof a.details?.campaignName === "string" ? a.details.campaignName : "a campaign";
     return `${a.kind === "promo_campaign.pause" ? "Pause" : "End"} campaign ${name}`;
   }
+  if (a.kind === "store_news.publish") {
+    const text = typeof a.details?.text === "string" ? a.details.text : "";
+    return `Publish store news: "${text}"`;
+  }
+  if (a.kind === "store_news.clear") return "Clear the store news";
   if (a.kind !== "config.set" || a.key === null || a.value === null) return "Unknown action";
   const spec = configKeySpec(a.key);
   if (spec === undefined || !/^[0-9]{1,18}$/.test(a.value)) return "Unknown action";

@@ -164,7 +164,7 @@ function historyNote(a: AdminActionItem): string {
   return a.reason ?? "";
 }
 
-function WaitingCard({
+export function WaitingCard({
   action,
   serverNow,
   onDone,

@@ -126,4 +126,37 @@ describe("ListingForm", () => {
     expect(screen.getByText("Being checked — usually quick")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save draft" })).not.toBeInTheDocument();
   });
+
+  it("wave 2: a category with sub-categories asks for one (labelled, required); a new category clears the pick", async () => {
+    const withSubs = [
+      {
+        slug: "impossible-tech",
+        name: "Impossible Tech",
+        subCategories: [
+          { slug: "smart-home", name: "Smart Home" },
+          { slug: "more-impossible-tech", name: "More Impossible Tech" },
+        ],
+      },
+      { slug: "absurd-luxury", name: "Absurd Luxury", subCategories: [{ slug: "finery", name: "Finery" }] },
+    ];
+    const onSave = vi.fn();
+    render(<Harness categories={withSubs} initial={filled} onSave={onSave} />);
+    const sub = screen.getByLabelText(/^Sub-category/);
+    expect(sub).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(sub).toHaveFocus();
+    expect(screen.getByText("Pick a sub-category.")).toBeInTheDocument();
+    await userEvent.selectOptions(sub, "smart-home");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ subCategory: "smart-home" }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Category/), "absurd-luxury");
+    expect(screen.getByLabelText(/^Sub-category/)).toHaveValue("");
+    expect(screen.queryByRole("option", { name: "Smart Home" })).not.toBeInTheDocument();
+  });
+
+  it("wave 2: without sub-categories for the category there is no sub-category field", () => {
+    render(<Harness initial={filled} />);
+    expect(screen.queryByLabelText(/^Sub-category/)).not.toBeInTheDocument();
+  });
 });

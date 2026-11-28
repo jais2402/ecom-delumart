@@ -1,3 +1,4 @@
+import { subCategoriesOf } from "@delulu/core";
 import type { ListingField, ListingFormValues, ListingStatusValue } from "@delulu/ui";
 import { CATEGORIES } from "../../data/seed-catalog";
 import { ApiError } from "./api";
@@ -37,6 +38,8 @@ export interface Listing {
   id: string;
   status: ListingStatusValue;
   category: string;
+  /** Its sub-category of the category (decision #27). */
+  subCategory?: string | null;
   inventoryMode: "STANDARD_STOCKED" | "EXCLUSIVE";
   quantity: number | null;
   offersExpress: boolean;
@@ -137,7 +140,12 @@ export interface WarehouseSummary {
   zapHub: boolean;
 }
 
-export const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ slug: c.slug, name: c.name }));
+/** The categories with their sub-categories (decision #27; the same list the database holds, from core). */
+export const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({
+  slug: c.slug,
+  name: c.name,
+  subCategories: subCategoriesOf(c.slug).map((s) => ({ slug: s.slug, name: s.name })),
+}));
 
 export function categoryLabel(slug: string): string {
   return CATEGORY_OPTIONS.find((c) => c.slug === slug)?.name ?? slug;
@@ -166,6 +174,7 @@ export const EMPTY_VALUES: ListingFormValues = {
   hook: "",
   description: "",
   category: "",
+  subCategory: "",
   templateId: 200,
   altText: "",
   priceRupees: "",
@@ -183,12 +192,19 @@ export function rupeesText(paise: string): string {
 /** The values to edit: a waiting revision if there is one, else the current version. */
 export function valuesFromListing(l: Listing): ListingFormValues {
   const v = l.pending?.version ?? l.current;
-  if (!v) return { ...EMPTY_VALUES, category: l.category, inventoryMode: l.inventoryMode };
+  if (!v)
+    return {
+      ...EMPTY_VALUES,
+      category: l.category,
+      subCategory: l.subCategory ?? "",
+      inventoryMode: l.inventoryMode,
+    };
   return {
     name: v.name,
     hook: v.hook ?? "",
     description: v.description,
     category: l.category,
+    subCategory: l.subCategory ?? "",
     templateId: v.templateId,
     altText: v.altText,
     priceRupees: rupeesText(v.pricePaise),
@@ -213,6 +229,7 @@ export function draftBody(values: ListingFormValues) {
     quantity: Number(values.quantity.trim()),
     offersExpress: values.offersExpress,
     freeStandardDelivery: values.freeStandardDelivery,
+    ...(values.subCategory ? { subCategory: values.subCategory } : {}),
   };
 }
 
@@ -232,6 +249,7 @@ const FIELD_LABEL: Record<string, string> = {
   description: "Description",
   altText: "Picture description",
   templateId: "Template",
+  subCategory: "Sub-category",
   priceRupees: "Price",
   quantity: "Quantity",
 };

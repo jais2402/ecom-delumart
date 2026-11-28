@@ -6,12 +6,13 @@ import { CATEGORIES } from "../../../data/seed-catalog";
 import { JsonLd } from "../../_components/JsonLd";
 import { ShopShell } from "../../_components/ShopShell";
 import { toShopGridItem } from "../../_components/shop-items";
-import { loadCatalog, loadRatings } from "../../_lib/catalog-server";
+import { loadCatalog, loadDepartments, loadRatings } from "../../_lib/catalog-server";
 import { motifOfCategory } from "../../_lib/category-style";
 import { representativeOf } from "../../_lib/home-rails";
 import { photoSrcOf } from "../../_lib/product-photos";
 import { breadcrumbJsonLd, socialTags } from "../../_lib/seo";
 import { CategoryBrowser } from "./CategoryBrowser";
+import { SubCategoryNav } from "./SubCategoryNav";
 
 /** Hue of the generated art when a category has no product to stand for it. */
 const FALLBACK_HUE = 265;
@@ -28,17 +29,28 @@ export async function generateMetadata({
   return {
     title: found.name,
     description: found.blurb,
-    // filters and sort live in the query; every variant names the plain category page as canonical
+    // filters, sort and the sub-category live in the query; every variant names the plain category page as canonical
     alternates: { canonical: path },
     ...socialTags({ title: found.name, description: found.blurb, path }),
   };
 }
 
-export default async function CategoryPage({ params }: { params: Promise<{ category: string }> }) {
+export default async function CategoryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ category: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { category } = await params;
   const found = CATEGORIES.find((entry) => entry.slug === category);
   if (!found) notFound();
-  const products = await loadCatalog(found.slug);
+  const department = (await loadDepartments()).find((d) => d.slug === found.slug);
+  const subCategories = department?.subCategories ?? [];
+  // ?sub= is honoured only when it names a sub-category of this department; anything else shows all
+  const asked = (await searchParams).sub;
+  const sub = typeof asked === "string" ? (subCategories.find((s) => s.slug === asked) ?? null) : null;
+  const products = await loadCatalog(found.slug, sub?.slug ?? null);
   // one batched read of the public review summaries for the whole category
   const ratings = await loadRatings(products.map((product) => product.id));
   const items = products.map((product) => toShopGridItem(product, ratings[product.id]));
@@ -58,10 +70,20 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
       {origin ? (
         <JsonLd data={breadcrumbJsonLd(origin, [{ name: "Home", path: "/" }, { name: found.name }])} />
       ) : null}
-      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: found.name }]} />
+      <Breadcrumbs
+        items={
+          sub === null
+            ? [{ label: "Home", href: "/" }, { label: found.name }]
+            : [
+                { label: "Home", href: "/" },
+                { label: found.name, href: `/c/${found.slug}` },
+                { label: sub.name },
+              ]
+        }
+      />
       <CategoryBanner
         className="mt-2 mb-6"
-        name={found.name}
+        name={sub === null ? found.name : `${found.name}: ${sub.name}`}
         blurb={found.blurb}
         count={items.length}
         hue={stand?.templateId ?? FALLBACK_HUE}
@@ -69,6 +91,14 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
         motif={motifOfCategory(found.slug)}
         imageSrc={stand ? photoSrcOf(stand) : undefined}
       />
+      {subCategories.length > 0 ? (
+        <SubCategoryNav
+          category={found.slug}
+          current={sub?.slug ?? null}
+          total={department?.count ?? 0}
+          subCategories={subCategories}
+        />
+      ) : null}
       <CategoryBrowser items={items} sellers={sellers} ratings={ratings} />
     </ShopShell>
   );

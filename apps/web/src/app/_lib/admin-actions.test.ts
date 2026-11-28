@@ -28,6 +28,20 @@ describe("R16.6, R7: the Super Admin's pending actions and configuration screens
     expect(actionSentence({ kind: "config.set", key: "nonsense", value: "1" })).toBe("Unknown action");
   });
 
+  it("wave 2 (decision #27): store news actions read as sentences", () => {
+    expect(
+      actionSentence({
+        kind: "store_news.publish",
+        key: "store_news",
+        value: null,
+        details: { text: "Winter rails", link: "/deals", endsAt: null },
+      }),
+    ).toBe('Publish store news: "Winter rails"');
+    expect(actionSentence({ kind: "store_news.clear", key: "store_news", value: null })).toBe(
+      "Clear the store news",
+    );
+  });
+
   it("invariant 1: a rupee amount typed by the person becomes whole paise without any floating point", () => {
     const zap = spec("delivery_fee_paise.ZAP");
     expect(inputToStoredValue(zap, "1200")).toBe("120000");

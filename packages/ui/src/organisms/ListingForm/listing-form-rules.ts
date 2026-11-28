@@ -14,6 +14,8 @@ export type ListingFormValues = {
   hook: string;
   description: string;
   category: string;
+  /** A sub-category of `category` (decision #27); "" or absent until one is picked. */
+  subCategory?: string;
   templateId: number;
   altText: string;
   priceRupees: string;

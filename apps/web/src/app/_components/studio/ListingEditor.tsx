@@ -223,6 +223,13 @@ export function ListingEditor({ productId }: { productId: string | null }) {
       setNotice(null);
       setFieldErrors({});
       try {
+        // a live listing moves between sub-categories of its category without a review (decision #27)
+        if (next.subCategory && next.subCategory !== (listing?.subCategory ?? "")) {
+          await api<{ product: ListingDetail }>(`/api/v1/studio/products/${id}/sub-category`, {
+            method: "POST",
+            body: { subCategory: next.subCategory },
+          });
+        }
         const result = await api<{ product: ListingDetail }>(`/api/v1/studio/products/${id}/revise`, {
           method: "POST",
           body: revisionBody(next),

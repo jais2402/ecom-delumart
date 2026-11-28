@@ -30,7 +30,15 @@ export const SEO_CONFIG = {
     "/api",
   ],
   /** Public pages without data, listed in the sitemap beside the home page. */
-  publicPages: ["/deals", "/membership", "/help", "/legal/terms", "/legal/privacy", "/legal/research"],
+  publicPages: [
+    "/deals",
+    "/membership",
+    "/help",
+    "/contact",
+    "/legal/terms",
+    "/legal/privacy",
+    "/legal/research",
+  ],
   /** Said in a product's structured description: the prices are not real money. */
   fictionNote: "Prices on DeluluMart are in fictional money; nothing here is a real purchase.",
 } as const;

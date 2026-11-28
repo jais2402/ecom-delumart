@@ -26,7 +26,12 @@ import {
 
 export type { ListingField, ListingFormValues, ListingMode } from "./listing-form-rules";
 
-export type ListingFormCategory = { slug: string; name: string };
+export type ListingFormCategory = {
+  slug: string;
+  name: string;
+  /** Its sub-categories (decision #27); when present, one must be picked. */
+  subCategories?: readonly { slug: string; name: string }[];
+};
 
 /**
  * "draft": every field is editable. "revise": a published listing, only the text and the picture
@@ -105,7 +110,13 @@ export function ListingForm({
   const [shown, setShown] = useState(false);
   const [edited, setEdited] = useState<Partial<Record<ListingField, boolean>>>({});
   const formRef = useRef<HTMLFormElement>(null);
-  const problems = listingProblems(values);
+  const subCategories = categories.find((c) => c.slug === values.category)?.subCategories ?? [];
+  const problems = {
+    ...listingProblems(values),
+    ...(subCategories.length > 0 && !subCategories.some((s) => s.slug === values.subCategory)
+      ? { subCategory: "Pick a sub-category." }
+      : {}),
+  };
   const all = mode === "draft";
   const text = mode !== "locked";
   const editable = (field: ListingField) => (all ? true : text && field in TEXT_FIELDS);
@@ -129,6 +140,7 @@ export function ListingForm({
       "hook",
       "description",
       "category",
+      "subCategory",
       "altText",
       "priceRupees",
       "quantity",
@@ -172,8 +184,8 @@ export function ListingForm({
       {mode === "locked" && lockedReason ? <Alert tone="info">{lockedReason}</Alert> : null}
       {mode === "revise" ? (
         <Alert tone="info">
-          Only the name, tagline, description, picture text and template can change here. The current version
-          stays live until the new one passes review.
+          Only the name, tagline, description, picture text, template and sub-category can change here. The
+          current version stays live until the new one passes review.
         </Alert>
       ) : null}
 
@@ -238,7 +250,11 @@ export function ListingForm({
               data-field="category"
               value={values.category}
               disabled={!editable("category")}
-              onChange={(e) => set("category", e.target.value)}
+              onChange={(e) => {
+                // a sub-category belongs to one category: a new category needs a new pick
+                setEdited((current) => ({ ...current, category: true, subCategory: true }));
+                onChange({ ...values, category: e.target.value, subCategory: "" });
+              }}
             >
               <option value="">Choose a category</option>
               {categories.map((c) => (
@@ -249,6 +265,26 @@ export function ListingForm({
             </Select>
           )}
         </FormField>
+        {subCategories.length > 0 ? (
+          <FormField label="Sub-category" required error={messageList(errorsFor("subCategory"))}>
+            {(control) => (
+              <Select
+                {...control}
+                data-field="subCategory"
+                value={values.subCategory ?? ""}
+                disabled={!editable("subCategory")}
+                onChange={(e) => set("subCategory", e.target.value)}
+              >
+                <option value="">Choose a sub-category</option>
+                {subCategories.map((s) => (
+                  <option key={s.slug} value={s.slug}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        ) : null}
       </section>
 
       <section aria-labelledby="lf-picture" className="flex flex-col gap-4">
@@ -459,4 +495,6 @@ const TEXT_FIELDS: Partial<Record<ListingField, true>> = {
   description: true,
   altText: true,
   templateId: true,
+  // a live listing can move between sub-categories of its category (decision #27)
+  subCategory: true,
 };

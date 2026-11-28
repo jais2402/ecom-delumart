@@ -1,7 +1,9 @@
 import {
+  catalogDepartments,
   catalogProduct,
   catalogProductPage,
   catalogProducts,
+  type Department,
   REVIEW_SUMMARY_MAX,
   reviewSummaries,
   storeProducts,
@@ -24,12 +26,27 @@ const PAGE = 50;
  */
 const building = () => process.env.NEXT_PHASE === "phase-production-build";
 
-export async function loadCatalog(category?: string): Promise<ProductResponse[]> {
+/** The departments with their sub-categories and published-product counts (decision #27; public). */
+export async function loadDepartments(): Promise<Department[]> {
+  if (building()) return [];
+  return catalogDepartments(webPool());
+}
+
+/** Every published product, optionally of one category and one of its sub-categories (filtered by the database). */
+export async function loadCatalog(
+  category?: string,
+  subCategory?: string | null,
+): Promise<ProductResponse[]> {
   if (building()) return [];
   const all: ProductResponse[] = [];
   let cursor: string | null = null;
   do {
-    const page = await catalogProducts(webPool(), { category: category ?? null, cursor, pageSize: PAGE });
+    const page = await catalogProducts(webPool(), {
+      category: category ?? null,
+      subCategory: subCategory ?? null,
+      cursor,
+      pageSize: PAGE,
+    });
     all.push(...page.items.map(productView));
     cursor = page.nextCursor;
   } while (cursor !== null);

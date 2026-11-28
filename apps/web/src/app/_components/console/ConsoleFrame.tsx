@@ -62,6 +62,8 @@ export function ConsoleFrame({
             { label: "Promotions", href: "/console/promotions" },
             { label: "Delulu Plus", href: "/console/membership" },
             { label: "Configuration", href: "/console/configuration" },
+            { label: "Store news", href: "/console/store-news" },
+            { label: "Messages", href: "/console/messages" },
             { label: "Payment methods", href: "/console/payment-methods" },
             { label: "Reconciliation", href: "/console/reconciliation" },
             { label: "Analytics", href: "/console/analytics" },
