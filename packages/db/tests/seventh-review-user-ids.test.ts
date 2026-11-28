@@ -128,6 +128,11 @@ describe("seventh security review: no application role reads another person's us
           "INSERT INTO core.membership_notice (id, membership_id, user_id, kind) VALUES ($1, $2, $3, 'EXPIRING')",
           [uuidv7(), membership, u.userId],
         );
+        // 0152: a contact message sent signed in carries the sender's id
+        await x.query(
+          "INSERT INTO private.contact_message (id, user_id, topic, body) VALUES ($1, $2, 'OTHER', 'seventh review')",
+          [uuidv7(), u.userId],
+        );
         await x.query(
           "INSERT INTO analytics.experiment_exposure (experiment_id, subject_id, variant) VALUES ($1, $2, 'A')",
           [experiment, u.userId],

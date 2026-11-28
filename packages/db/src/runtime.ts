@@ -146,6 +146,17 @@ export {
   isLoopbackHost,
 } from "./connection";
 export {
+  adminContactMessage,
+  adminContactMessages,
+  type ContactMessageDetail,
+  type ContactMessagePage,
+  type ContactMessageSummary,
+  type ContactStatus,
+  markContactMessageHandled,
+  revealContactEmailSealed,
+  submitContactMessage,
+} from "./contact";
+export {
   type AdminHealth,
   adminHealth,
   endSession,

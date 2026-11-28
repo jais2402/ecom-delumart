@@ -3142,6 +3142,12 @@ describe("money attacks (security review)", () => {
         // 0039: Super Admin appeals and report cases (each refuses anyone but the Super Admin; no money moves)
         "core.admin_appeal_resolve(uuid,text,text)",
         "core.admin_config_overview()",
+        // 0152: the Messages console (Super Admin only; revealing a sealed reply address needs a recent sign-in and is
+        // audited; no money moves)
+        "core.admin_contact_mark_handled(uuid)",
+        "core.admin_contact_message(uuid)",
+        "core.admin_contact_messages(text,integer)",
+        "core.admin_contact_reveal_email(uuid)",
         // 0072: deployment facts for the Super Admin (FORBIDDEN for anyone else)
         "core.admin_health()",
         // 0037: Super Admin moderation (each refuses anyone but the Super Admin; no money moves)
@@ -3183,6 +3189,8 @@ describe("money attacks (security review)", () => {
         "core.catalog_products(text,uuid,integer,text)",
         // 0103: what checkout offers the actor (read only)
         "core.checkout_payment_methods()",
+        // 0152: the "Contact us" form (signed in or out; a sealed reply address only; no money moves)
+        "core.contact_submit(uuid,text,text,bytea,text[])",
         "core.create_coupon(uuid,text,bigint,bigint,timestamp with time zone,timestamp with time zone,integer,boolean,text)",
         // 0032: the actor's own creator access, passport and saves (no money moves)
         "core.creator_access()",
