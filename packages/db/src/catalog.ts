@@ -35,6 +35,8 @@ export interface CatalogProduct {
    * continuous hours right before the current, lower price took effect; null when none may be shown.
    */
   referencePricePaise: bigint | null;
+  /** The product's sub-category of its department (migration 0150); null only for a department that has none. */
+  subCategory: { slug: string; name: string } | null;
 }
 
 interface Row {
@@ -56,11 +58,14 @@ interface Row {
   edition_issued: number | null;
   edition_supply: number | null;
   reference_price_paise: string | null;
+  sub_category_slug: string | null;
+  sub_category_name: string | null;
 }
 
 const COLUMNS = `product_id, name, hook, description, alt_text, price_paise::text AS price_paise, category,
                  template_id, seller_name, available, zap, seller_key, store_handle, inventory_mode, stock_band,
-                 edition_issued, edition_supply, reference_price_paise::text AS reference_price_paise`;
+                 edition_issued, edition_supply, reference_price_paise::text AS reference_price_paise,
+                 sub_category_slug, sub_category_name`;
 
 function productOf(r: Row): CatalogProduct {
   return {
@@ -82,6 +87,10 @@ function productOf(r: Row): CatalogProduct {
     edition:
       r.edition_supply === null ? null : { issued: Number(r.edition_issued ?? 0), supply: r.edition_supply },
     referencePricePaise: r.reference_price_paise === null ? null : BigInt(r.reference_price_paise),
+    subCategory:
+      r.sub_category_slug === null || r.sub_category_name === null
+        ? null
+        : { slug: r.sub_category_slug, name: r.sub_category_name },
   };
 }
 
@@ -92,16 +101,30 @@ function checkPage(input: { cursor?: string | null; pageSize?: number }): void {
   }
 }
 
-/** Published products, optionally of one category, in product-id order (cursor: the last productId). */
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * Published products, optionally of one category and one of its sub-categories (migration 0150), in
+ * product-id order (cursor: the last productId). A sub-category of another category matches nothing.
+ */
 export async function catalogProducts(
   pool: Pool,
-  input: { category?: string | null; cursor?: string | null; pageSize?: number } = {},
+  input: {
+    category?: string | null;
+    subCategory?: string | null;
+    cursor?: string | null;
+    pageSize?: number;
+  } = {},
 ): Promise<Page<CatalogProduct, string>> {
   checkPage(input);
+  const sub = input.subCategory ?? null;
+  if (sub !== null && (!SLUG.test(sub) || sub.length > 40)) {
+    throw new DomainError("VALIDATION_FAILED", "a sub-category is a slug", { field: "subCategory" });
+  }
   return asWeb(pool, null, async (c) => {
     const { rows } = await c.query<Row & { max: number }>(
-      `SELECT ${COLUMNS}, core.page_size($3) AS max FROM core.catalog_products($1, $2, $3)`,
-      [input.category ?? null, input.cursor ?? null, input.pageSize ?? null],
+      `SELECT ${COLUMNS}, core.page_size($3) AS max FROM core.catalog_products($1, $2, $3, $4)`,
+      [input.category ?? null, input.cursor ?? null, input.pageSize ?? null, sub],
     );
     const items = rows.map(productOf);
     const full = rows.length > 0 && rows.length === rows[0]?.max;
@@ -150,5 +173,44 @@ export async function storeProducts(
     const items = rows.map(productOf);
     const full = rows.length > 0 && rows.length === rows[0]?.max;
     return { items, nextCursor: full ? (items.at(-1)?.productId ?? null) : null };
+  });
+}
+
+export interface DepartmentSubCategory {
+  slug: string;
+  name: string;
+  /** The department's "More <department>" sub-category. */
+  isDefault: boolean;
+  /** Published products in it now (the set the public catalogue lists). */
+  count: number;
+}
+
+export interface Department {
+  slug: string;
+  name: string;
+  blurb: string;
+  count: number;
+  subCategories: DepartmentSubCategory[];
+}
+
+/**
+ * The departments with their sub-categories and published-product counts (migration 0150). Public:
+ * no time, no seller, nothing the public catalogue does not already list.
+ */
+export async function catalogDepartments(pool: Pool): Promise<Department[]> {
+  return asWeb(pool, null, async (c) => {
+    const { rows } = await c.query<{ r: Department[] }>("SELECT core.catalog_departments() AS r");
+    return (rows[0]?.r ?? []).map((d) => ({
+      slug: String(d.slug),
+      name: String(d.name),
+      blurb: String(d.blurb),
+      count: Number(d.count),
+      subCategories: d.subCategories.map((s) => ({
+        slug: String(s.slug),
+        name: String(s.name),
+        isDefault: s.isDefault === true,
+        count: Number(s.count),
+      })),
+    }));
   });
 }

@@ -109,9 +109,13 @@ describe("seed catalog loader", () => {
     const cats = await pool.query<{ slug: string; name: string }>(
       "SELECT slug, name FROM core.category ORDER BY slug",
     );
+    // 0150 writes the six departments (sub-categories name them); the loader keeps names and blurbs
     expect(cats.rows).toEqual([
+      { slug: "absurd-luxury", name: "Absurd Luxury" },
       { slug: "cosmic-collectibles", name: "Cosmic Collectibles" },
+      { slug: "everyday-magic", name: "Everyday Magic" },
       { slug: "food-fantasies", name: "Food Fantasies" },
+      { slug: "imaginary-experiences", name: "Imaginary Experiences" },
       { slug: "impossible-tech", name: "Impossible Tech" },
     ]);
   });
@@ -139,6 +143,8 @@ describe("seed catalog loader", () => {
       edition: null,
       // 0043: seed stock has no price history, so never a reference ("was") price
       referencePricePaise: null,
+      // 0150: placed by the keyword rule ("tiffin")
+      subCategory: { slug: "smart-home", name: "Smart Home" },
     });
     expect((await catalogProduct(pool, seedProductId("monsoon-in-a-jar")))?.pricePaise).toBe(
       100_000_000_000n,

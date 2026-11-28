@@ -70,6 +70,8 @@ export interface Listing {
   productId: string;
   status: ListingStatus;
   category: string;
+  /** Its sub-category of the category (migration 0150); the category's "More" default when none was chosen. */
+  subCategory: string | null;
   inventoryMode: ListingInventoryMode;
   /** STANDARD_STOCKED: the units to allocate at publication; EXCLUSIVE: the edition's supply. */
   quantity: number | null;
@@ -183,6 +185,11 @@ export interface DraftInput {
   quantity: number;
   offersExpress?: boolean;
   freeStandardDelivery?: boolean;
+  /**
+   * A sub-category of `category` (migration 0150), set in the same transaction as the draft; omitted:
+   * the category's "More" default (or, on an edit that keeps the category, unchanged).
+   */
+  subCategory?: string | null;
 }
 
 export type DraftChanges = Partial<DraftInput>;
@@ -231,6 +238,7 @@ function listingOf(raw: unknown): Listing {
     productId: String(j.productId),
     status: j.status as ListingStatus,
     category: String(j.category),
+    subCategory: typeof j.subCategory === "string" ? j.subCategory : null,
     inventoryMode: j.inventoryMode as ListingInventoryMode,
     quantity: j.quantity === null ? null : Number(j.quantity),
     offersExpress: j.offersExpress === true,
@@ -353,9 +361,33 @@ async function productCommand(
   authSessionId: string,
   sql: string,
   params: unknown[],
+  subCategory: string | null = null,
 ): Promise<ListingDetail> {
-  const r = await asWeb(pool, authSessionId, (c) => one<{ product: unknown }>(c, sql, params));
+  const r = await asWeb(pool, authSessionId, async (c) => {
+    const done = await one<{ product: { productId: string } }>(c, sql, params);
+    if (subCategory === null) return done;
+    // the same transaction: the draft and its sub-category are written together or not at all
+    return one<{ product: { productId: string } }>(c, "SELECT core.product_set_sub_category($1, $2) AS r", [
+      done.product.productId,
+      subCategory,
+    ]);
+  });
   return detailOf(r.product);
+}
+
+/**
+ * Puts the owner's listing in a sub-category of its category (migration 0150). VALIDATION_FAILED
+ * for a sub-category of another category; NOT_FOUND for another company's listing.
+ */
+export function setSubCategory(
+  pool: Pool,
+  input: Session & { productId: string; subCategory: string },
+): Promise<ListingDetail> {
+  requireUuid(input.productId, "productId");
+  return productCommand(pool, input.authSessionId, "SELECT core.product_set_sub_category($1, $2) AS r", [
+    input.productId,
+    input.subCategory,
+  ]);
 }
 
 // ------------------------------------------------------------------ reads
@@ -402,6 +434,7 @@ export function createDraft(pool: Pool, input: Session & { draft: DraftInput }):
       d.offersExpress ?? false,
       d.freeStandardDelivery ?? false,
     ],
+    d.subCategory ?? null,
   );
 }
 
@@ -430,6 +463,7 @@ export function updateDraft(
       d.offersExpress ?? null,
       d.freeStandardDelivery ?? null,
     ],
+    d.subCategory ?? null,
   );
 }
 

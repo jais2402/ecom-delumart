@@ -103,9 +103,12 @@ export {
 } from "./cart";
 export {
   type CatalogProduct,
+  catalogDepartments,
   catalogProduct,
   catalogProductPage,
   catalogProducts,
+  type Department,
+  type DepartmentSubCategory,
   type ProductPage,
   storeProducts,
 } from "./catalog";
@@ -213,6 +216,7 @@ export {
   setProductPrice,
   setProductShipping,
   setSalePrice,
+  setSubCategory,
   setSystemSwitch,
   setZapHub,
   submitProduct,

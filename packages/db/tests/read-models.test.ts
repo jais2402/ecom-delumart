@@ -351,7 +351,7 @@ describe("read models for the web app (actor-scoped, no other user's data)", () 
         `SELECT r, f FROM unnest(ARRAY['app_web','app_pay','app_jobs','npc_worker','research_ro','anon','authenticated']) r,
                 unnest(ARRAY['core.my_wallet()','core.reveal_card_number(uuid)','core.my_statement(bigint,integer)',
                              'core.my_orders(uuid,integer)','core.my_order(uuid)','core.my_collection()',
-                             'core.owns_products(uuid[])','core.catalog_products(text,uuid,integer)',
+                             'core.owns_products(uuid[])','core.catalog_products(text,uuid,integer,text)',
                              'core.catalog_product(uuid)']) f
           WHERE has_function_privilege(r, f, 'EXECUTE') ORDER BY 1, 2`,
       );

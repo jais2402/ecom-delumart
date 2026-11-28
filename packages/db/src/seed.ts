@@ -147,11 +147,12 @@ export async function seedCatalog(
         [id],
       );
       if (existing.rows[0]?.seller_type !== "SEED") invalid("a non-seed product holds this id", p.id);
-      await c.query("UPDATE core.product SET category = $2, zap_flag = $3 WHERE id = $1", [
-        id,
-        p.category,
-        p.zapEligible,
-      ]);
+      // the sub-category by the keyword rule of migration 0150 (core.seed_sub_category, seedSubCategory in core)
+      await c.query(
+        `UPDATE core.product SET category = $2, zap_flag = $3, sub_category = core.seed_sub_category($2, $4)
+          WHERE id = $1`,
+        [id, p.category, p.zapEligible, p.name],
+      );
       const same = await c.query(
         `SELECT 1 FROM core.product pr JOIN core.product_version v ON v.id = pr.current_version_id
           WHERE pr.id = $1 AND v.name = $2 AND v.hook IS NOT DISTINCT FROM $3 AND v.description = $4

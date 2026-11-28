@@ -3174,8 +3174,11 @@ describe("money attacks (security review)", () => {
         "core.cart_clear()",
         "core.cart_merge(uuid[])",
         "core.cart_remove(uuid)",
+        // 0150: the departments with their sub-categories and published-product counts (public data)
+        "core.catalog_departments()",
         "core.catalog_product(uuid)",
-        "core.catalog_products(text,uuid,integer)",
+        // 0150: with an optional sub-category filter
+        "core.catalog_products(text,uuid,integer,text)",
         // 0103: what checkout offers the actor (read only)
         "core.checkout_payment_methods()",
         "core.create_coupon(uuid,text,bigint,bigint,timestamp with time zone,timestamp with time zone,integer,boolean,text)",
@@ -3257,6 +3260,8 @@ describe("money attacks (security review)", () => {
         // 0081: the owner puts a listing on sale (a new version at the sale price; no money moves)
         "core.product_set_sale_price(uuid,bigint,boolean)",
         "core.product_set_shipping(uuid,boolean,boolean)",
+        // 0150: the owner puts a listing in a sub-category of its category (no money, stock or price moves)
+        "core.product_set_sub_category(uuid,text)",
         "core.product_submit(uuid)",
         // 0038: a public "unavailable" answer for a hidden or archived product page
         "core.product_unavailable(uuid)",
