@@ -39,6 +39,12 @@ export interface ApiRequest {
    * optimistic toggles such as saving a product, where the control already shows the new state.
    */
   keepalive?: boolean;
+  /**
+   * false: never send the request twice. For a request that carries the security check's one-use
+   * token: a repeat would be refused as a reused token and hide the real answer (a busy sign-in
+   * service showed as "complete the check").
+   */
+  retry?: boolean;
 }
 
 type Sleep = (ms: number) => Promise<void>;
@@ -134,12 +140,12 @@ export async function api<T>(path: string, request: ApiRequest = {}): Promise<T>
       throw error;
     } catch (error) {
       if (error instanceof ApiError) {
-        if (!error.retryable || attempt >= RETRY.max) throw error;
+        if (!error.retryable || request.retry === false || attempt >= RETRY.max) throw error;
       } else if (error instanceof DOMException && error.name === "AbortError") {
         throw error;
       } else {
         // fetch rejected: the network failed
-        if (!retryNetwork || attempt >= RETRY.max) {
+        if (!retryNetwork || request.retry === false || attempt >= RETRY.max) {
           throw new ApiError(
             "NETWORK",
             "Could not reach DeluluMart. Check your connection and try again.",

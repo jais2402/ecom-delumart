@@ -18,6 +18,7 @@ export async function startEmailSignIn(email: string, challenge: string | null):
   await api("/api/v1/auth/email/start", {
     method: "POST",
     body: withChallenge(next === undefined ? { email } : { email, next }, challenge),
+    retry: challenge === null,
   });
 }
 
@@ -30,6 +31,7 @@ export async function verifyEmailCode(
   const result = await api<{ next: string }>("/api/v1/auth/email/verify", {
     method: "POST",
     body: withChallenge({ email, code }, challenge),
+    retry: challenge === null,
   });
   resetCsrf(); // the CSRF token is now bound to the new session
   await refreshSession();

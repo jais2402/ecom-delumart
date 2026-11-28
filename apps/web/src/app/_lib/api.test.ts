@@ -49,6 +49,16 @@ describe("api client", () => {
     expect(calls.find(([url]) => url === "/api/v1/other")?.[1]?.keepalive).toBeUndefined();
   });
 
+  it("never repeats a request sent with retry false (it carries a one-use security token), so a busy service shows its own message", async () => {
+    fetchMock.mockImplementation(async (input) =>
+      String(input).endsWith("/csrf") ? json(200, { csrfToken: "tok" }) : failure(503, "BUSY", true),
+    );
+    await expect(
+      api("/api/v1/auth/email/start", { method: "POST", body: { challenge: "t" }, retry: false }),
+    ).rejects.toMatchObject({ code: "BUSY" });
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/v1/auth/email/start")).toHaveLength(1);
+  });
+
   it("throws a typed ApiError and does not retry a non-retryable error", async () => {
     fetchMock.mockResolvedValue(failure(422, "PIN_INCORRECT", false));
     await expect(api("/api/v1/me")).rejects.toMatchObject({ code: "PIN_INCORRECT", retryable: false });
