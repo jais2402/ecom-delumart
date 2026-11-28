@@ -125,7 +125,7 @@ describe("provisionAccount", () => {
       expect((await provisionAccount(pool, input)).created).toBe(true);
     });
 
-    it("a taken alias or DeluluPay id is the same generic BUSY", async () => {
+    it("a taken alias is a generic BUSY; a taken DeluluPay id is its own answer (0143), so the caller can fall back to a random id", async () => {
       const a = await provisionAccount(pool, provisionInput());
       const { rows } = await pool.query<{ alias: string; upi_style_id: string }>(
         "SELECT alias, upi_style_id FROM core.bank_account WHERE id = $1",
@@ -136,7 +136,7 @@ describe("provisionAccount", () => {
       expect(await codeOf(provisionAccount(pool, { ...provisionInput(), alias: taken.alias }))).toBe("BUSY");
       expect(
         await codeOf(provisionAccount(pool, { ...provisionInput(), upiStyleId: taken.upi_style_id })),
-      ).toBe("BUSY");
+      ).toBe("DELULUPAY_ID_TAKEN");
     });
 
     it("candidates must be 1–5 DeluluMart-shaped numbers that fail the Luhn check (never a real card number)", async () => {

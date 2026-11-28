@@ -150,4 +150,15 @@ describe("HandleForm", () => {
     await userEvent.type(screen.getByLabelText("Username"), "oon");
     await waitFor(() => expect(onSuggest).toHaveBeenLastCalledWith("moon"));
   });
+
+  it("owner review m2: says a DeluluPay-id-shaped username looks like a DeluluPay ID", async () => {
+    const onCheck = vi.fn(
+      (): Promise<HandleCheckResult> => Promise.resolve({ available: false, reason: "DELULUPAY_ID" }),
+    );
+    setup({ onCheck });
+    await userEvent.type(screen.getByLabelText("Username"), "dm-abcdefghij");
+    expect(
+      await screen.findByText("That looks like a DeluluPay ID. Pick another username."),
+    ).toBeInTheDocument();
+  });
 });

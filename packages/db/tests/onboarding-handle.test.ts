@@ -7,6 +7,7 @@ import { filterAvailableHandles, handleAvailability, updateProfile } from "../sr
 import { provisionAccount as provisionAs } from "../src/provision";
 import {
   clearUsername,
+  countRows,
   createTestDatabase,
   provisionAccount,
   provisionInput,
@@ -180,30 +181,21 @@ describe("onboarding handle step (owner request, migration 0140)", () => {
     expect(
       (await pool.query("SELECT handle FROM core.user_profile WHERE id = $1", [a.input.userId])).rows[0],
     ).toEqual({ handle: first });
-    // the same after the account opens, and through the profile edit too (migration 0141)
+    // the same after the account opens; the profile edit takes no handle at all (migration 0143)
     await birth(a);
     await open(a);
     expect(await codeOf(recordHandle(pool, { authSessionId: a.sid, handle: fresh() }))).toBe(
       "USERNAME_LOCKED",
     );
-    expect(await codeOf(updateProfile(pool, { authSessionId: a.sid, handle: fresh() }))).toBe(
-      "USERNAME_LOCKED",
-    );
-    expect(await codeOf(updateProfile(pool, { authSessionId: a.sid, handle: first }))).toBe("ok"); // unchanged
+    expect(await codeOf(updateProfile(pool, { authSessionId: a.sid, researchOptOut: false }))).toBe("ok");
     expect(await codeOf(updateProfile(pool, { authSessionId: a.sid, researchOptOut: true }))).toBe("ok");
   });
 
-  it("owner requirement: an account that has no username sets it once, then it is locked (step or profile)", async () => {
+  it("owner requirement: an account that has no username sets it once, then it is locked", async () => {
     const u = await provisionAccount(pool, provisionInput());
     await pool.query("UPDATE core.user_profile SET handle = NULL WHERE id = $1", [u.userId]);
     expect(await codeOf(recordHandle(pool, { authSessionId: u.authSessionId, handle: fresh() }))).toBe("ok");
-    expect(await codeOf(updateProfile(pool, { authSessionId: u.authSessionId, handle: fresh() }))).toBe(
-      "USERNAME_LOCKED",
-    );
-    const v = await provisionAccount(pool, provisionInput());
-    await pool.query("UPDATE core.user_profile SET handle = NULL WHERE id = $1", [v.userId]);
-    expect(await codeOf(updateProfile(pool, { authSessionId: v.authSessionId, handle: fresh() }))).toBe("ok");
-    expect(await codeOf(recordHandle(pool, { authSessionId: v.authSessionId, handle: fresh() }))).toBe(
+    expect(await codeOf(recordHandle(pool, { authSessionId: u.authSessionId, handle: fresh() }))).toBe(
       "USERNAME_LOCKED",
     );
   });
@@ -279,13 +271,13 @@ describe("onboarding handle step (owner request, migration 0140)", () => {
       seen.add(answer);
       expect(["AVAILABLE", "INVALID", "NOT_ALLOWED", "TAKEN"]).toContain(answer);
       if (answer === "AVAILABLE") {
-        // the profile edit would accept it too (a well-formed handle that is available)
+        // the step would accept it too (a well-formed handle that is available)
         const probe = await signedIn(true);
-        expect(await codeOf(updateProfile(pool, { authSessionId: probe.sid, handle: h })), h).toBe("ok");
+        expect(await codeOf(recordHandle(pool, { authSessionId: probe.sid, handle: h })), h).toBe("ok");
       } else if (answer === "NOT_ALLOWED" || answer === "TAKEN") {
         const probe = await signedIn(true);
-        expect(await codeOf(updateProfile(pool, { authSessionId: probe.sid, handle: h })), h).toBe(
-          "CONFLICT",
+        expect(await codeOf(recordHandle(pool, { authSessionId: probe.sid, handle: h })), h).toBe(
+          "HANDLE_TAKEN",
         );
       }
     }
@@ -499,8 +491,38 @@ describe("onboarding handle step (owner request, migration 0140)", () => {
     // repeating provisioning answers from the stored records exactly as before
     const again = await open(u);
     expect(again.created).toBe(false);
-    // shopping is not gated: the profile edit still sets the handle later
-    expect(await codeOf(updateProfile(pool, { authSessionId: u.sid, handle: fresh() }))).toBe("ok");
+    // shopping is not gated: the username step still sets the handle later
+    expect(await codeOf(recordHandle(pool, { authSessionId: u.sid, handle: fresh() }))).toBe("ok");
+  });
+
+  it("owner review m3: a DeluluPay id that is already held is DELULUPAY_ID_TAKEN, before anything is created; another id works", async () => {
+    const holder = await provisionAccount(pool, provisionInput());
+    const held = (
+      await pool.query<{ upi_style_id: string }>(
+        "SELECT upi_style_id FROM core.bank_account WHERE user_id = $1",
+        [holder.userId],
+      )
+    ).rows[0]?.upi_style_id;
+    if (!held) throw new Error("no id");
+    const u = await signedIn(true);
+    await recordHandle(pool, { authSessionId: u.sid, handle: fresh() });
+    await birth(u);
+    const attempt = (upiStyleId: string) =>
+      provisionAs(pool, {
+        authSessionId: u.sid,
+        emailFingerprint: u.input.emailFingerprint,
+        phoneFingerprint: u.input.phoneFingerprint,
+        cardNumbers: u.input.cardNumbers,
+        alias: u.input.alias,
+        upiStyleId,
+      });
+    expect(await codeOf(attempt(held))).toBe("DELULUPAY_ID_TAKEN");
+    expect(
+      await countRows(pool, "SELECT count(*) AS n FROM ledger.ledger_account WHERE user_id = $1", [
+        u.input.userId,
+      ]),
+    ).toBe(0);
+    expect((await attempt(u.input.upiStyleId)).created).toBe(true);
   });
 
   // ------------------------------------------------------------------ earlier behaviour (0075 phone claims) still holds
@@ -650,23 +672,22 @@ describe("onboarding handle step (owner request, migration 0140)", () => {
     expect(await codeOf(handleAvailability(pool, { authSessionId: a.sid, handle: fresh() }))).toBe(
       "RATE_LIMITED",
     );
-    // the first claim through the profile edit counts too
-    const p = await provisionAccount(pool, provisionInput());
-    await clearUsername(pool, p.userId);
-    await setDayCounter(p.userId, 600);
-    expect(await codeOf(updateProfile(pool, { authSessionId: p.authSessionId, handle: fresh() }))).toBe(
-      "RATE_LIMITED",
-    );
   });
 
   it.each(["-abcdef", "abcdef-", "ab--cdefg"])(
-    "owner review m1: the profile edit refuses the malformed handle %s",
+    "owner review m1: the step refuses the malformed handle %s, and the profile edit takes no handle at all",
     async (h) => {
       const p = await provisionAccount(pool, provisionInput());
       await clearUsername(pool, p.userId);
-      expect(await codeOf(updateProfile(pool, { authSessionId: p.authSessionId, handle: h }))).toBe(
+      expect(await codeOf(recordHandle(pool, { authSessionId: p.authSessionId, handle: h }))).toBe(
         "VALIDATION_FAILED",
       );
+      expect(
+        await stateOf(pool, "SELECT core.update_profile($1, NULL, NULL)", [fresh()], {
+          role: "app_web",
+          userId: p.userId,
+        }),
+      ).toBe("DM001");
     },
   );
 

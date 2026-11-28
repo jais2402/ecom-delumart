@@ -32,7 +32,11 @@ export const POST = route(
           problem: local.problem,
         });
       }
-      throw new DomainError("HANDLE_TAKEN", HANDLE_REASON_MESSAGES[local.reason], { reason: local.reason });
+      throw new DomainError(
+        local.reason === "DELULUPAY_ID" ? "VALIDATION_FAILED" : "HANDLE_TAKEN",
+        HANDLE_REASON_MESSAGES[local.reason],
+        { reason: local.reason },
+      );
     }
     try {
       const status = await recordHandle(payPool(), { authSessionId: session.id, handle: body.handle });

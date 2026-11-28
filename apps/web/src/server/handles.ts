@@ -15,13 +15,14 @@ import { webPool } from "./db";
 export type HandleCheck =
   | { available: true }
   | { available: false; reason: "INVALID"; problem: HandleProblem }
-  | { available: false; reason: "NOT_ALLOWED" | "TAKEN" };
+  | { available: false; reason: "NOT_ALLOWED" | "TAKEN" | "DELULUPAY_ID" };
 
 /** Words for the player; the codes above are for programs. */
 export const HANDLE_REASON_MESSAGES = {
   INVALID: "A username is 3 to 24 lowercase letters, numbers and single hyphens.",
   NOT_ALLOWED: "That username is not allowed. Try another one.",
   TAKEN: "That username is taken. Try another one.",
+  DELULUPAY_ID: "That looks like a DeluluPay ID. Pick another username.",
 } as const;
 
 /**
@@ -29,7 +30,11 @@ export const HANDLE_REASON_MESSAGES = {
  * reserved/look-alike rules (validateHandle), then the text screen every public text goes through.
  * Null when the handle may go on to the database.
  */
+/** The shape of the random DeluluPay ids older accounts were given (`dm-` and ten letters); the database refuses it too. */
+const DELULUPAY_ID_SHAPE = /^dm-[a-z]{10}$/;
+
 export function localHandleCheck(handle: string): Exclude<HandleCheck, { available: true }> | null {
+  if (DELULUPAY_ID_SHAPE.test(handle)) return { available: false, reason: "DELULUPAY_ID" };
   const checked = validateHandle(handle);
   if (!checked.ok) {
     return checked.code === "RESERVED"

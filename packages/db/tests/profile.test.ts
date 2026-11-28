@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { recordHandle } from "../src/onboarding";
 import { updateProfile } from "../src/profile";
 import {
   clearUsername,
@@ -39,11 +40,11 @@ describe("own profile: core.update_profile", () => {
     await clearUsername(pool, a.userId, b.userId);
   });
 
-  it("sets handle, privacy and research opt-out for the signed-in user only, and returns the own profile", async () => {
+  it("a username (set by the username step), privacy and research opt-out belong to the signed-in user only, and returns the own profile", async () => {
     const h = handle();
+    await recordHandle(pool, { authSessionId: a.authSessionId, handle: h });
     const p = await updateProfile(pool, {
       authSessionId: a.authSessionId,
-      handle: h,
       privacy: { publicShelf: true },
       researchOptOut: true,
     });
@@ -61,9 +62,9 @@ describe("own profile: core.update_profile", () => {
 
   it("null fields are left unchanged; privacy settings are merged", async () => {
     const h = handle();
+    await recordHandle(pool, { authSessionId: b.authSessionId, handle: h });
     await updateProfile(pool, {
       authSessionId: b.authSessionId,
-      handle: h,
       privacy: { publicShelf: true, showCollectorLevel: true },
       researchOptOut: true,
     });
@@ -82,13 +83,13 @@ describe("own profile: core.update_profile", () => {
 
   it("a handle is 3–24 lowercase letters, digits or hyphens", async () => {
     for (const bad of ["ab", "a".repeat(25), "Moon-Fan", "moon_fan", "moon fan", "möön", ""]) {
-      expect(await codeOf(updateProfile(pool, { authSessionId: a.authSessionId, handle: bad })), bad).toBe(
+      expect(await codeOf(recordHandle(pool, { authSessionId: a.authSessionId, handle: bad })), bad).toBe(
         "VALIDATION_FAILED",
       );
     }
-    expect(
-      await codeOf(updateProfile(pool, { authSessionId: a.authSessionId, handle: "a".repeat(24) })),
-    ).toBe("ok");
+    expect(await codeOf(recordHandle(pool, { authSessionId: a.authSessionId, handle: "a".repeat(24) }))).toBe(
+      "ok",
+    );
   });
 
   it("reserved handles are not available", async () => {
@@ -104,18 +105,20 @@ describe("own profile: core.update_profile", () => {
       "moderator",
     ]) {
       expect(
-        await codeOf(updateProfile(pool, { authSessionId: a.authSessionId, handle: reserved })),
+        await codeOf(recordHandle(pool, { authSessionId: a.authSessionId, handle: reserved })),
         reserved,
-      ).toBe("CONFLICT");
+      ).toBe("HANDLE_TAKEN");
     }
   });
 
   it("a handle is unique: another user's handle is not available, and two racing claims give one winner", async () => {
     const h = handle("taken");
-    await updateProfile(pool, { authSessionId: a.authSessionId, handle: h });
-    expect(await codeOf(updateProfile(pool, { authSessionId: b.authSessionId, handle: h }))).toBe("CONFLICT");
+    await recordHandle(pool, { authSessionId: a.authSessionId, handle: h });
+    expect(await codeOf(recordHandle(pool, { authSessionId: b.authSessionId, handle: h }))).toBe(
+      "HANDLE_TAKEN",
+    );
     // keeping one's own handle is fine
-    expect(await codeOf(updateProfile(pool, { authSessionId: a.authSessionId, handle: h }))).toBe("ok");
+    expect(await codeOf(recordHandle(pool, { authSessionId: a.authSessionId, handle: h }))).toBe("ok");
 
     const racers = await Promise.all(
       Array.from({ length: 4 }, () => provisionAccount(pool, provisionInput())),
@@ -123,19 +126,36 @@ describe("own profile: core.update_profile", () => {
     await clearUsername(pool, ...racers.map((r) => r.userId));
     const contested = handle("race");
     const outcomes = await Promise.all(
-      racers.map((r) => codeOf(updateProfile(pool, { authSessionId: r.authSessionId, handle: contested }))),
+      racers.map((r) => codeOf(recordHandle(pool, { authSessionId: r.authSessionId, handle: contested }))),
     );
     expect(outcomes.filter((o) => o === "ok")).toHaveLength(1);
-    expect(outcomes.filter((o) => o === "CONFLICT")).toHaveLength(3);
+    expect(outcomes.filter((o) => o === "HANDLE_TAKEN")).toHaveLength(3);
   });
 
   it("handles are unique ignoring case, whoever writes them", async () => {
     const h = handle("case");
-    await updateProfile(pool, { authSessionId: a.authSessionId, handle: h });
+    await recordHandle(pool, { authSessionId: a.authSessionId, handle: h });
     const { rows } = await pool.query<{ indexdef: string }>(
       "SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' AND indexname = 'user_profile_handle_ci'",
     );
     expect(rows[0]?.indexdef).toMatch(/UNIQUE INDEX .*lower\(handle\)/);
+  });
+
+  it("owner review m1: core.update_profile refuses any handle argument, so a direct call can neither set nor probe a username", async () => {
+    const holder = handle("probe");
+    await recordHandle(pool, { authSessionId: a.authSessionId, handle: holder });
+    // as app_web with a session the answer is the same refusal whether the name is free, taken or malformed
+    for (const h of [holder, handle("free"), "admin", "ab"]) {
+      expect(
+        await stateOf(pool, "SELECT core.update_profile($1, NULL, NULL)", [h], {
+          role: "app_web",
+          userId: b.userId,
+        }),
+        h,
+      ).toBe("DM001");
+    }
+    const { rows } = await pool.query("SELECT handle FROM core.user_profile WHERE id = $1", [b.userId]);
+    expect(rows[0]).toEqual({ handle: null });
   });
 
   it("privacy accepts only the whitelisted boolean settings (checked in the database)", async () => {

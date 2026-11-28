@@ -20,7 +20,7 @@ import { Alert } from "../../molecules/Alert";
 /** What the availability check answers (the web server's /onboarding/handle/check). */
 export type HandleCheckResult =
   | { available: true }
-  | { available: false; reason: "INVALID" | "NOT_ALLOWED" | "TAKEN" | "RATE_LIMITED" };
+  | { available: false; reason: "INVALID" | "NOT_ALLOWED" | "TAKEN" | "RATE_LIMITED" | "DELULUPAY_ID" };
 
 export const HANDLE_CHECK_DEBOUNCE_MS = 400;
 
@@ -44,10 +44,11 @@ export type HandleFormProps = Omit<ComponentPropsWithRef<"div">, "children" | "o
 const MIN_CHARS = 3;
 const MAX_CHARS = 24;
 
-const REFUSED: Record<"INVALID" | "NOT_ALLOWED" | "TAKEN" | "RATE_LIMITED", string> = {
+const REFUSED: Record<"INVALID" | "NOT_ALLOWED" | "TAKEN" | "RATE_LIMITED" | "DELULUPAY_ID", string> = {
   INVALID: "A username is 3 to 24 lowercase letters, numbers and single hyphens.",
   NOT_ALLOWED: "That username is not allowed. Try another one.",
   TAKEN: "That username is taken. Try another one.",
+  DELULUPAY_ID: "That looks like a DeluluPay ID. Pick another username.",
   RATE_LIMITED: "You are checking too fast. Wait a moment, then keep typing.",
 };
 

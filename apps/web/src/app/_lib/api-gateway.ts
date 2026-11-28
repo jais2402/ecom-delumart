@@ -73,7 +73,7 @@ export function createApiGateway(): OnboardingGateway {
       try {
         const result = await api<{
           available: boolean;
-          reason?: "INVALID" | "NOT_ALLOWED" | "TAKEN";
+          reason?: "INVALID" | "NOT_ALLOWED" | "TAKEN" | "DELULUPAY_ID";
         }>("/api/v1/onboarding/handle/check", { method: "POST", body: { handle } });
         return result.available
           ? { available: true }

@@ -21,8 +21,6 @@ export interface OwnProfile {
 
 export interface UpdateProfileInput {
   authSessionId: string;
-  /** 3–24 lowercase letters, digits or hyphens; omitted or null leaves it unchanged. */
-  handle?: string | null;
   /** Only the settings given change; omitted or null leaves all unchanged. */
   privacy?: Partial<ProfilePrivacy> | null;
   researchOptOut?: boolean | null;
@@ -63,7 +61,7 @@ export async function updateProfile(pool: Pool, input: UpdateProfileInput): Prom
   }
   const stored = await asWeb(pool, input.authSessionId, (c) =>
     one<StoredProfile>(c, "SELECT core.update_profile($1, $2::jsonb, $3) AS r", [
-      input.handle ?? null,
+      null, // a username is set only by recordHandle (migration 0143)
       privacy === null ? null : JSON.stringify(privacy),
       input.researchOptOut ?? null,
     ]),

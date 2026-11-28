@@ -402,4 +402,58 @@ describe("owner review: enumeration limits and fallbacks", () => {
     const wallet = await b.call(R.wallet.GET, "GET", "/api/v1/wallet");
     expect(str(wallet.json.delulupayId)).toMatch(/^dm-[a-z]{10}@delulu$/);
   });
+
+  it("owner review M1: the profile route's handle path has the same limits: per client address across accounts", async () => {
+    const accounts = await sameAddress(5);
+    let limited = 0;
+    for (const b of accounts) {
+      for (let i = 0; i < 8; i++) {
+        const res = await b.call(profile.POST, "POST", "/api/v1/profile", { body: { handle: "admin" } });
+        if (res.status === 429) limited++;
+      }
+    }
+    expect(limited).toBeGreaterThan(0);
+  });
+
+  it("owner review M1: and per account (10 a minute), while a profile save without a handle is not counted", async () => {
+    const b = await withPhone();
+    for (let i = 0; i < 12; i++) {
+      expect(
+        (await b.call(profile.POST, "POST", "/api/v1/profile", { body: { researchOptOut: i % 2 === 0 } }))
+          .status,
+      ).toBe(200);
+    }
+    let limited = 0;
+    for (let i = 0; i < 12; i++) {
+      if (
+        (await b.call(profile.POST, "POST", "/api/v1/profile", { body: { handle: "admin" } })).status === 429
+      )
+        limited++;
+    }
+    expect(limited).toBeGreaterThan(0);
+  });
+
+  it("owner review m4: privacy and opt-out are saved first; a refused handle then leaves them saved", async () => {
+    const b = await withPhone();
+    const first = uniqueHandle();
+    expect((await choose(b, first)).status).toBe(200);
+    const res = await b.call(profile.POST, "POST", "/api/v1/profile", {
+      body: { handle: uniqueHandle(), researchOptOut: true },
+    });
+    expect(res.status).toBe(409);
+    expect(res.json.error?.code).toBe("USERNAME_LOCKED");
+    const again = await b.call(profile.POST, "POST", "/api/v1/profile", { body: {} });
+    expect(again.json).toMatchObject({ handle: first, researchOptOut: true });
+  });
+
+  it("owner review m2: a handle shaped like a legacy DeluluPay id is refused with its own reason and message", async () => {
+    const b = await withPhone();
+    const checked = await check(b, "dm-abcdefghij");
+    expect(checked.json).toEqual({ available: false, reason: "DELULUPAY_ID" });
+    const saved = await choose(b, "dm-abcdefghij");
+    expect(saved.status).toBe(422);
+    expect(saved.json.error?.details?.reason).toBe("DELULUPAY_ID");
+    expect(saved.json.error?.message).toBe("That looks like a DeluluPay ID. Pick another username.");
+    expect((await check(b, "dm-abcdefghijk")).json).toEqual({ available: true });
+  });
 });
