@@ -25,6 +25,12 @@ export interface ReconciliationRunItem {
 export interface ReconciliationResponse {
   purchases: PurchasesSwitchItem;
   runs: ReconciliationRunItem[];
+  /** A clean check is repeated at most this often (seconds); the same mismatch is recorded at most this often. */
+  intervalSeconds: number;
+  /** The newest run is called stale after this long. */
+  staleSeconds: number;
+  /** Rows of the history this build could not read. */
+  unreadable: number;
 }
 
 /** One line per failing identity, or "Balanced". */
@@ -69,5 +75,33 @@ export function totalRows(run: ReconciliationRunItem): { key: string; label: str
 export function bannerText(purchases: PurchasesSwitchItem | undefined): string | null {
   if (!purchases || purchases.enabled || !purchases.offByReconciliation) return null;
   const since = purchases.updatedAt ? ` (${formatWhen(purchases.updatedAt)})` : "";
-  return `Purchases are switched off because the daily reconciliation found a mismatch${since}. Check the identities below, repair the books, then turn purchases back on.`;
+  return `Purchases are switched off because the daily reconciliation found a mismatch${since}. The Reconciliation page says which identity broke. Repair the books, then turn purchases back on there.`;
+}
+
+/** "an hour", "30 minutes", "a day": a whole number of seconds in the words a person would use. */
+export function durationText(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "an unknown time";
+  if (seconds === 0) return "no time";
+  if (seconds % 86_400 === 0) return seconds === 86_400 ? "a day" : `${seconds / 86_400} days`;
+  if (seconds % 3_600 === 0) return seconds === 3_600 ? "an hour" : `${seconds / 3_600} hours`;
+  if (seconds % 60 === 0) return seconds === 60 ? "a minute" : `${seconds / 60} minutes`;
+  return `${seconds} seconds`;
+}
+
+/** What the page says about how often the books are checked, from the interval the database really uses. */
+export function frequencyText(intervalSeconds: number): string {
+  return intervalSeconds === 0
+    ? "The books are checked every time the jobs run."
+    : `The books are checked every time the jobs run (at least once a day), but a clean check is not repeated within ${durationText(intervalSeconds)}; after a mismatch every run checks again, and the same mismatch is recorded at most once in that time.`;
+}
+
+/** True when the newest run is older than the stale threshold (a job that stopped running). */
+export function isStale(
+  latest: ReconciliationRunItem | undefined,
+  staleSeconds: number,
+  nowMs: number,
+): boolean {
+  if (!latest || latest.ok === false) return false;
+  const t = Date.parse(latest.ranAt);
+  return Number.isFinite(t) && nowMs - t > staleSeconds * 1000;
 }

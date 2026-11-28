@@ -5,6 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { formatWhen } from "../../_lib/admin-actions";
 import { api } from "../../_lib/api";
 import {
+  durationText,
+  frequencyText,
+  isStale,
   type ReconciliationResponse,
   type ReconciliationRunItem,
   runSummary,
@@ -13,7 +16,6 @@ import {
 import { studioErrorText } from "../../_lib/studio";
 import { PageHeading } from "../PageHeading";
 import { type ConsoleAccess, ConsoleFrame, ConsoleGate, isDenied } from "./ConsoleFrame";
-import { ReconciliationBanner } from "./ReconciliationBanner";
 
 /**
  * /console/reconciliation: the daily reconciliation's history (PRD R16 data operations). Each run says whether the books
@@ -77,17 +79,29 @@ export function ReconciliationScreen() {
       <div className="flex flex-col gap-6">
         <PageHeading>Reconciliation</PageHeading>
         <Text size="sm" muted>
-          Once a day, and whenever the jobs run after a mismatch, the books are checked against the ledger:
-          every journal adds up, every wallet equals its postings, everything minted equals what sits in
-          wallets plus what went to the sink, and the fees, platform coupons, memberships, grants, stock and
-          payments each agree with their records. If anything differs, purchases are switched off until you
-          turn them on.
+          The books are checked against the ledger: every journal adds up, every wallet equals its postings,
+          everything minted equals what sits in wallets plus what went to the sink, and the fees, platform
+          coupons, memberships, company registrations, grants, orders, stock and payments each agree with
+          their records. If anything differs, purchases are switched off until you turn them on.{" "}
+          {frequencyText(data.intervalSeconds)}
         </Text>
         <span role="status" aria-live="polite" className="sr-only">
           {notice ?? ""}
         </span>
         {notice ? <Alert tone="success">{notice}</Alert> : null}
-        <ReconciliationBanner purchases={data.purchases} linkToPage={false} />
+        {isStale(latest, data.staleSeconds, Date.now()) ? (
+          <Alert tone="warning" title="The reconciliation has not run lately">
+            The last check was more than {durationText(data.staleSeconds)} ago. Check that the daily jobs are
+            running.
+          </Alert>
+        ) : null}
+        {data.unreadable > 0 ? (
+          <Alert tone="warning">
+            {data.unreadable === 1
+              ? "One earlier run could not be read and is left out of the list."
+              : `${data.unreadable} earlier runs could not be read and are left out of the list.`}
+          </Alert>
+        ) : null}
 
         <section aria-labelledby="status-heading" className="flex flex-col gap-3">
           <Heading level={2} size="md" id="status-heading">

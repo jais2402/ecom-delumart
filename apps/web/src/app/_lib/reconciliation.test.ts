@@ -51,3 +51,40 @@ describe("US-58, R16: the console's Reconciliation page", () => {
     ).toMatch(/switched off because the daily reconciliation found a mismatch/i);
   });
 });
+
+describe("US-58: what the Reconciliation page says about the real interval and a silent job", () => {
+  it("durations are in the words a person uses", async () => {
+    const { durationText } = await import("./reconciliation");
+    expect(durationText(3600)).toBe("an hour");
+    expect(durationText(7200)).toBe("2 hours");
+    expect(durationText(86_400)).toBe("a day");
+    expect(durationText(90_000)).toBe("25 hours");
+    expect(durationText(1800)).toBe("30 minutes");
+    expect(durationText(45)).toBe("45 seconds");
+    expect(durationText(-1)).toBe("an unknown time");
+  });
+
+  it("the frequency sentence carries the configured interval, and says every run when it is zero", async () => {
+    const { frequencyText } = await import("./reconciliation");
+    expect(frequencyText(3600)).toContain("within an hour");
+    expect(frequencyText(7200)).toContain("within 2 hours");
+    expect(frequencyText(0)).toBe("The books are checked every time the jobs run.");
+  });
+
+  it("a clean newest run older than the threshold is stale; a mismatch, a fresh run and no run are not", async () => {
+    const { isStale } = await import("./reconciliation");
+    const t = Date.parse("2026-11-28T12:00:00Z");
+    const run = (ranAt: string, ok = true): ReconciliationRunItem => ({
+      id: "x",
+      ranAt,
+      ok,
+      failingTerms: ok ? [] : ["GRANTS"],
+      switchedOff: false,
+      totals: {},
+    });
+    expect(isStale(run("2026-11-27T10:00:00Z"), 90_000, t)).toBe(true);
+    expect(isStale(run("2026-11-28T11:00:00Z"), 90_000, t)).toBe(false);
+    expect(isStale(run("2026-11-20T11:00:00Z", false), 90_000, t)).toBe(false);
+    expect(isStale(undefined, 90_000, t)).toBe(false);
+  });
+});

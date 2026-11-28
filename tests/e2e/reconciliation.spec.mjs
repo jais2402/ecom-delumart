@@ -1,5 +1,5 @@
 // End-to-end check of the daily reconciliation and the automatic purchase switch-off against a running
-// dev server (AUTH_PROVIDER=dev), docs/decisions.md #20:
+// dev server (AUTH_PROVIDER=dev), docs/decisions.md #22:
 //   DEV_DB_NAME=delulu_dev node tests/e2e/reconciliation.spec.mjs   (BASE_URL defaults to http://localhost:3000)
 // Plain Node plus the globally installed `playwright` package; no test runner. 390px viewport.
 //

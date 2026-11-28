@@ -46,11 +46,12 @@ import { env } from "./env";
  *     email to the Super Admin is not built: TODO(email-sender), the database writes the outbox rows.
  *  7. membership notices (migration 0110): the in-app "ends soon" and "ended" records of Delulu Plus, with
  *     the outbox rows and the membership_expired event; benefits stop by the clock whether or not this ran.
- *  8. the daily reconciliation (migration 0130): judges the books in one snapshot, stores one append-only run record
- *     and, on a mismatch, turns the purchases switch OFF (audited, once, never on), writes an outbox alert and
- *     reports the failing identities by name. A clean run is skipped while the last was ok and recent, so the
- *     step is safe to run on every jobs call. It runs right after the delayed actions and notices, before the
- *     purges, so a short budget never starves it.
+ *  0. the daily reconciliation (migrations 0130 and 0132), FIRST and outside the time budget: judges the books in
+ *     one snapshot, stores an append-only run record and, on a mismatch, turns the purchases switch OFF (audited,
+ *     never on), writes an outbox alert and reports the failing identities by name. A clean run is skipped while
+ *     the last was ok and recent, so it is safe on every jobs call. It runs before screening, so a full screening
+ *     queue or a spent budget can never keep it from running; its own lock and statement timeouts come from
+ *     SERVER_CONFIG.jobs.
  * Every step is idempotent, so overlapping or repeated runs are safe. The report holds counts only
  * (no listing text, no ids of people).
  */
@@ -119,6 +120,16 @@ export async function runJobs(options: RunJobsOptions = {}): Promise<JobsReport>
     budgetExhausted: false,
   };
 
+  // 0. the reconciliation: before everything else and not gated by the budget (it is the safety net of the money)
+  try {
+    report.reconciliation = await reconciliationStep(pool, {
+      lockTimeout: SERVER_CONFIG.jobs.reconciliationLockTimeout,
+      statementTimeout: SERVER_CONFIG.jobs.reconciliationStatementTimeout,
+    });
+  } catch (error) {
+    failed("reconciliation.daily", error);
+  }
+
   // 1. screening
   const seen = new Set<string>();
   screening: while (left()) {
@@ -173,7 +184,6 @@ export async function runJobs(options: RunJobsOptions = {}): Promise<JobsReport>
   report.safetyNet = await step("moderation.safety_net", () => moderationSafetyNet(pool));
   report.adminActions = await step("admin_actions.execute", () => executeDueAdminActions(pool));
   report.membershipExpiry = await step("membership.expiry", () => membershipExpiryStep(pool));
-  report.reconciliation = await step("reconciliation.daily", () => reconciliationStep(pool));
   report.ratePurged = await step("rate.purge", () => purgeRateCounters(pool));
   report.idempotencyPurged = await step("idempotency.purge", () => purgeIdempotencyRecords(pool));
   report.terminated = await step("watchdog", () => terminateStuckMoneySessions(pool));

@@ -1,12 +1,14 @@
 "use client";
 
 import { Badge, Button, ConsoleLayout, SidebarNav, Text } from "@delulu/ui";
-import type { ReactNode } from "react";
-import { ApiError } from "../../_lib/api";
+import { type ReactNode, useEffect, useState } from "react";
+import { ApiError, api } from "../../_lib/api";
+import type { PurchasesSwitchItem } from "../../_lib/reconciliation";
 import { isForbidden } from "../../_lib/studio";
 import { ErrorBlock, LoadingBlock } from "../LoadState";
 import { PageHeading } from "../PageHeading";
 import { ShopShell } from "../ShopShell";
+import { ReconciliationBanner } from "./ReconciliationBanner";
 
 /** True when the admin routes refused the caller (or nobody is signed in): the page says nothing about what exists. */
 export function isDenied(error: unknown): boolean {
@@ -15,6 +17,21 @@ export function isDenied(error: unknown): boolean {
 
 /** The Commerce Console frame with its navigation. */
 export function ConsoleFrame({ current, children }: { current: string; children: ReactNode }) {
+  // The purchases switch, for the banner every console page shows while purchases are off because of a reconciliation
+  // run. A failed read shows no banner (the page itself says what went wrong); the frame is only drawn once the person
+  // is known to be the Super Admin.
+  const [purchases, setPurchases] = useState<PurchasesSwitchItem | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    api<{ purchases?: PurchasesSwitchItem }>("/api/v1/admin/status")
+      .then((s) => {
+        if (live) setPurchases(s.purchases);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   return (
     <ConsoleLayout
       nav={
@@ -40,7 +57,10 @@ export function ConsoleFrame({ current, children }: { current: string; children:
       }
       topBar={<Badge tone="highlight">Super Admin</Badge>}
     >
-      {children}
+      <div className="flex flex-col gap-6">
+        <ReconciliationBanner purchases={purchases} />
+        {children}
+      </div>
     </ConsoleLayout>
   );
 }

@@ -248,6 +248,13 @@ export const SERVER_CONFIG = {
     phoneHoldBatch: 20,
     /** The development-only inline run after a submission. */
     inlineBudgetMs: 5_000,
+    /**
+     * The daily reconciliation's database timeouts (migration 0132): a lock held by a purchase or by an admin change
+     * is waited for this long before the run records the mismatch and leaves the switch-off to the next run; the check
+     * reads every posting, so its statement timeout is long.
+     */
+    reconciliationLockTimeout: "2s",
+    reconciliationStatementTimeout: "120s",
   },
   analytics: {
     /** Largest body POST /api/v1/events reads. */

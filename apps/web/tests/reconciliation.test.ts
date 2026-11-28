@@ -10,7 +10,7 @@ import { makeAdmin, runJobsReport, userIdOf } from "./helpers/studio";
 
 /**
  * The daily reconciliation through the jobs endpoint and the console routes (migrations 0130 and 0131; execution plan
- * step 10; PRD R16 data operations; docs/decisions.md #20): the jobs run stores a record, a mismatch is reported by
+ * step 10; PRD R16 data operations; docs/decisions.md #22): the jobs run stores a record, a mismatch is reported by
  * term and switches purchases off, the Super Admin sees it and turns purchases back on through the existing switch
  * route.
  */
@@ -72,6 +72,8 @@ describe("the reconciliation routes are the Super Admin's and private", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.json.runs).toEqual([]);
     expect(res.json.purchases).toMatchObject({ enabled: true, offByReconciliation: false });
+    // the real interval and stale threshold the database uses, and no unreadable rows
+    expect(res.json).toMatchObject({ intervalSeconds: 3600, staleSeconds: 90_000, unreadable: 0 });
   });
 
   it("a limit outside 1 to 100 or an unknown query field is a validation error", async () => {
@@ -204,5 +206,20 @@ describe("the jobs run reconciles; a mismatch switches purchases off and the con
     const { report } = await runJobsReport();
     expect(report.reconciliation).toMatchObject({ ok: true, switchedOff: false });
     expect((await get(admin)).json.purchases).toMatchObject({ enabled: true });
+  });
+});
+
+describe("the reconciliation is not starved by the rest of the jobs run", () => {
+  it("US-58: with the budget already spent, the reconciliation still runs while the budgeted steps do not", async () => {
+    const { runJobs: runJobsDirect } = await import("../src/server/jobs");
+    let calls = 0;
+    // the first reading fixes the deadline; every later one is long past it
+    const now = () => (calls++ === 0 ? 0 : 1_000_000);
+    const report = await runJobsDirect({ budgetMs: 1, now });
+    expect(report.budgetExhausted).toBe(true);
+    expect(report.reconciliation).not.toBeNull();
+    // the steps that wait for budget did not run
+    expect(report.safetyNet).toBeNull();
+    expect(report.ratePurged).toBeNull();
   });
 });

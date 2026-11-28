@@ -24,6 +24,9 @@ export const GET = route(
     return {
       json: {
         purchases: view.purchases,
+        intervalSeconds: view.intervalSeconds,
+        staleSeconds: view.staleSeconds,
+        unreadable: view.unreadable,
         runs: view.runs.map((r) => ({
           id: r.id,
           ranAt: r.ranAt,
