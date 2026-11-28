@@ -306,6 +306,23 @@ export const SERVER_CONFIG = {
     maxCartLines: 20,
     maxOverlayProducts: 100,
   },
+  /**
+   * The daily reconciliation (its own cron route, not a jobs step). The statement timeout bounds the check and MUST stay
+   * below the routes' `maxDuration` (60 s on Vercel), so a slow check is cut off by the database and recorded as a
+   * failure instead of being killed by the platform with nothing written.
+   */
+  reconciliation: {
+    /** A lock held by a purchase or an admin change is waited for this long (the switch-off lock only). */
+    lockTimeout: "2s",
+    statementTimeout: "50s",
+    /**
+     * The two short transactions around the check (the STARTED marker and a recorded failure). A run's worst case is
+     * marker + check + marker statement time, and that sum must stay below `routeMaxDurationSeconds` (a test checks).
+     */
+    markerStatementTimeout: "3s",
+    /** The routes' maxDuration in seconds (they export the same literal; a test compares). */
+    routeMaxDurationSeconds: 60,
+  },
   jobs: {
     /** A signed jobs request is accepted for this long after its timestamp (and as far ahead). */
     signatureMaxAgeSeconds: 60,

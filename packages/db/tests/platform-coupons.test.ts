@@ -1193,12 +1193,12 @@ describe("platform coupons (migration 0111)", () => {
       expect((terms.sunkByEvent.MEMBERSHIP ?? 0n) > 0n).toBe(true);
     });
 
-    it("only the jobs role reads it; the other application roles cannot", async () => {
+    it("no application role reads it directly; the jobs role reaches it only through the reconciliation step (0130)", async () => {
       const u = await user(pool);
-      expect(await stateOf(pool, "SELECT core.reconciliation_identity()", [], { role: "app_jobs" })).toBe(
+      expect(await stateOf(pool, "SELECT core.reconciliation_begin()", [], { role: "app_jobs" })).toBe(
         "no error",
       );
-      for (const role of ["app_web", "app_pay"]) {
+      for (const role of ["app_jobs", "app_web", "app_pay"]) {
         expect(
           await stateOf(pool, "SELECT core.reconciliation_identity()", [], { role, userId: u.userId }),
         ).toBe("42501");

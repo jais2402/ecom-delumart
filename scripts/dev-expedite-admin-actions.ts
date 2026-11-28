@@ -98,6 +98,27 @@ try {
     `[dev:expedite-admin-actions] jobs ran: adminActions ${JSON.stringify(report.report?.adminActions)}\n`,
   );
 
+  // the reconciliation is its own route (apart from the jobs run): run it too, signed the same way
+  const reconcileTimestamp = String(Math.floor(Date.now() / 1000));
+  // the reconcile route signs its PATH too: "<path>\n<timestamp>.<body>"
+  const reconcileSignature = createHmac("sha256", jobsKey())
+    .update(`/api/internal/reconcile/run\n${reconcileTimestamp}.${body}`)
+    .digest("hex");
+  const reconcile = await fetch(`${BASE_URL}/api/internal/reconcile/run`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-delulu-timestamp": reconcileTimestamp,
+      "x-delulu-signature": reconcileSignature,
+    },
+    body,
+  });
+  const reconcileText = await reconcile.text();
+  if (!reconcile.ok)
+    process.stderr.write(`[dev:expedite-admin-actions] the reconciliation answered ${reconcile.status}\n`);
+  else
+    process.stderr.write(`[dev:expedite-admin-actions] reconciliation ran: ${reconcileText.slice(0, 200)}\n`);
+
   const effective = await client.query(
     "UPDATE core.config_version SET effective_from = clock_timestamp() WHERE effective_from > now()",
   );

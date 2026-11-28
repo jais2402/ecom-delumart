@@ -192,6 +192,10 @@ describe("sixth security review: listing submissions", () => {
           "openAppeals",
           "openReportCases",
           "publication",
+          // 0131: the purchases switch and whether the daily reconciliation turned it off
+          "purchases",
+          // 0133: where the newest reconciliation run stands (ok, mismatch, stale or never)
+          "reconciliation",
           "screeningStalled",
         ].sort(),
       );

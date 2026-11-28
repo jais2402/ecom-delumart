@@ -17,6 +17,17 @@ export function signJobsRequest(key: Uint8Array, timestamp: string, body: string
   return createHmac("sha256", key).update(`${timestamp}.${body}`).digest("hex");
 }
 
+/**
+ * The reconcile route's own signed format (docs/decisions.md #22): the PATH is part of the signed string, so a signature made for
+ * one endpoint can never be accepted by another, whatever its body:
+ *   hex(HMAC-SHA-256(JOBS_SIGNING_KEY, "<path>\n<timestamp>.<raw body>"))
+ * The jobs route keeps its original format ("<timestamp>.<raw body>") so the existing scheduler is unaffected; a jobs
+ * signature cannot be mistaken for this one (it never starts with a path and a newline).
+ */
+export function signInternalRequest(key: Uint8Array, path: string, timestamp: string, body: string): string {
+  return createHmac("sha256", key).update(`${path}\n${timestamp}.${body}`).digest("hex");
+}
+
 export type JobsSignatureProblem = "MISSING" | "MALFORMED" | "STALE" | "MISMATCH";
 
 export function checkJobsSignature(input: {
@@ -26,13 +37,20 @@ export function checkJobsSignature(input: {
   body: string;
   nowMs: number;
   maxAgeSeconds: number;
+  /** When set, the signature is the path-bound format of signInternalRequest for this path. */
+  path?: string;
 }): JobsSignatureProblem | null {
   const { timestamp, signature } = input;
   if (!timestamp || !signature) return "MISSING";
   if (!/^\d{1,12}$/.test(timestamp) || !/^[0-9a-f]{64}$/i.test(signature)) return "MALFORMED";
   const ageSeconds = Math.abs(input.nowMs / 1000 - Number(timestamp));
   if (!(ageSeconds <= input.maxAgeSeconds)) return "STALE";
-  const expected = Buffer.from(signJobsRequest(input.key, timestamp, input.body), "hex");
+  const expected = Buffer.from(
+    input.path === undefined
+      ? signJobsRequest(input.key, timestamp, input.body)
+      : signInternalRequest(input.key, input.path, timestamp, input.body),
+    "hex",
+  );
   const given = Buffer.from(signature, "hex");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return "MISMATCH";
   return null;

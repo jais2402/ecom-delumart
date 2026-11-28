@@ -809,6 +809,15 @@ export function inventoryView(i: Inventory) {
 export function adminStatusView(s: AdminStatus) {
   return {
     publication: { enabled: s.publication.enabled, updatedAt: isoOrNull(s.publication.updatedAt) },
+    // 0131: the purchases switch, and whether the daily reconciliation is what turned it off (the console banner)
+    purchases: {
+      enabled: s.purchases.enabled,
+      updatedAt: isoOrNull(s.purchases.updatedAt),
+      offByReconciliation: s.purchases.offByReconciliation,
+      offReason: s.purchases.offReason,
+    },
+    // 0133: where the newest reconciliation run stands (the console banner shows `stale`)
+    reconciliation: { status: s.reconciliation.status, lastRunAt: s.reconciliation.lastRunAt },
     moderationOverdue: {
       count: s.moderationOverdue.count,
       oldestAgeSeconds: s.moderationOverdue.oldestAgeSeconds,

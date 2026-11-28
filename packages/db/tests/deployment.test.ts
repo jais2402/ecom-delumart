@@ -279,6 +279,8 @@ describe("deployment settings, phone mode, session lifetime and sign-out (0070-0
         "jobsRuns",
         "migrationVersion",
         "phoneVerification",
+        // 0131: the daily reconciliation's last run (time, status, failing term names)
+        "reconciliation",
         "sessionMaxAgeSeconds",
       ]);
     });

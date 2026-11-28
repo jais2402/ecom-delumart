@@ -13,6 +13,7 @@ import {
   purgeAnalyticsEvents,
   purgeIdempotencyRecords,
   purgeRateCounters,
+  reconciliationStaleCheck,
   rollupAnalytics,
   type SafetyNetResult,
   terminateStuckMoneySessions,
@@ -44,6 +45,11 @@ import { env } from "./env";
  *     email to the Super Admin is not built: TODO(email-sender), the database writes the outbox rows.
  *  7. membership notices (migration 0110): the in-app "ends soon" and "ended" records of Delulu Plus, with
  *     the outbox rows and the membership_expired event; benefits stop by the clock whether or not this ran.
+ *  0. the reconciliation's stale check (migration 0133), FIRST and outside the time budget: one indexed read that writes
+ *     ONE outbox alert per episode in which the newest reconciliation run is older than the stale threshold. The
+ *     reconciliation itself is NOT a step of this run (the check reads every posting): it has its own cron route,
+ *     /api/cron/reconcile (apps/web/vercel.json), so it can never use up this budget and this run can never keep it
+ *     from running. See docs/decisions.md #22.
  * Every step is idempotent, so overlapping or repeated runs are safe. The report holds counts only
  * (no listing text, no ids of people).
  */
@@ -60,6 +66,8 @@ export interface JobsReport {
   adminActions: AdminActionsRun | null;
   /** Membership notices written by this run (migration 0110), or null when the step did not run. */
   membershipExpiry: MembershipExpiryRun | null;
+  /** Whether the daily reconciliation has gone quiet, and whether this run wrote the alert (0133), or null when it failed. */
+  reconciliationStale: { stale: boolean; alerted: boolean } | null;
   ratePurged: number | null;
   idempotencyPurged: number | null;
   terminated: number | null;
@@ -100,6 +108,7 @@ export async function runJobs(options: RunJobsOptions = {}): Promise<JobsReport>
     safetyNet: null,
     adminActions: null,
     membershipExpiry: null,
+    reconciliationStale: null,
     ratePurged: null,
     idempotencyPurged: null,
     terminated: null,
@@ -108,6 +117,13 @@ export async function runJobs(options: RunJobsOptions = {}): Promise<JobsReport>
     phoneHoldsReleased: null,
     budgetExhausted: false,
   };
+
+  // 0. the reconciliation's stale check: before everything else and not gated by the budget (one indexed read)
+  try {
+    report.reconciliationStale = await reconciliationStaleCheck(pool);
+  } catch (error) {
+    failed("reconciliation.stale", error);
+  }
 
   // 1. screening
   const seen = new Set<string>();

@@ -6,6 +6,7 @@ import * as adminActions from "../src/app/api/v1/admin/actions/route";
 import * as adminConfig from "../src/app/api/v1/admin/config/route";
 import * as adminPromotionChange from "../src/app/api/v1/admin/promotions/[id]/change/route";
 import * as adminPromotions from "../src/app/api/v1/admin/promotions/route";
+import * as adminReconciliation from "../src/app/api/v1/admin/reconciliation/route";
 import * as adminReviewHide from "../src/app/api/v1/admin/reviews/[id]/hide/route";
 import * as adminReviewRestore from "../src/app/api/v1/admin/reviews/[id]/restore/route";
 import * as adminReviews from "../src/app/api/v1/admin/reviews/route";
@@ -274,6 +275,14 @@ const PRIVATE: PrivateRoute[] = [
     handler: adminPromotions.GET,
     method: "GET",
     path: "/api/v1/admin/promotions",
+    options: () => ({}),
+  },
+  // the daily reconciliation's history (migration 0131)
+  {
+    name: "admin reconciliation",
+    handler: adminReconciliation.GET,
+    method: "GET",
+    path: "/api/v1/admin/reconciliation",
     options: () => ({}),
   },
   {

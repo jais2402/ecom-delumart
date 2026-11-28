@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { PASSPORT_V1 } from "@delulu/core";
 import { expect } from "vitest";
 import * as jobsRoute from "../../src/app/api/internal/jobs/run/route";
+import * as reconcileRoute from "../../src/app/api/internal/reconcile/run/route";
 import * as companyQuote from "../../src/app/api/v1/company/quote/route";
 import * as companyRegister from "../../src/app/api/v1/company/register/route";
 import * as company from "../../src/app/api/v1/company/route";
@@ -18,6 +19,7 @@ import * as studioProducts from "../../src/app/api/v1/studio/products/route";
 import {
   JOBS_SIGNATURE_HEADER,
   JOBS_TIMESTAMP_HEADER,
+  signInternalRequest,
   signJobsRequest,
 } from "../../src/server/jobs-signature";
 import { APP_ORIGIN, type TestApp } from "./app";
@@ -93,7 +95,7 @@ export async function seller(app: TestApp): Promise<Seller> {
 /** Consecutive seconds for calls within one second: an accepted signature is never accepted again. */
 let lastTimestamp = 0;
 
-export async function runJobs(): Promise<number> {
+async function signedJobsCall(): Promise<Response> {
   const body = "{}";
   lastTimestamp = Math.max(Math.floor(Date.now() / 1000), lastTimestamp + 1);
   const timestamp = String(lastTimestamp);
@@ -101,10 +103,46 @@ export async function runJobs(): Promise<number> {
   const headers = new Headers({ "content-type": "application/json" });
   headers.set(JOBS_TIMESTAMP_HEADER, timestamp);
   headers.set(JOBS_SIGNATURE_HEADER, signJobsRequest(key, timestamp, body));
-  const res = await jobsRoute.POST(
+  return jobsRoute.POST(
     new Request(new URL("/api/internal/jobs/run", APP_ORIGIN), { method: "POST", headers, body }),
   );
-  return res.status;
+}
+
+export async function runJobs(): Promise<number> {
+  return (await signedJobsCall()).status;
+}
+
+/** The same signed call, with the report it answers (counts only). */
+export async function runJobsReport(): Promise<{ status: number; report: Record<string, unknown> }> {
+  const res = await signedJobsCall();
+  const json = (await res.json()) as { report?: Record<string, unknown> };
+  return { status: res.status, report: json.report ?? {} };
+}
+
+/** One reconciliation run through its own signed internal route (apart from the jobs run), with the report it answers. */
+let lastReconcileTimestamp = 0;
+
+/** The next unused second for a reconcile signature (a signature is accepted once; the server allows a minute of skew). */
+export function nextReconcileTimestamp(): number {
+  lastReconcileTimestamp = Math.max(Math.floor(Date.now() / 1000), lastReconcileTimestamp + 1);
+  return lastReconcileTimestamp;
+}
+
+export async function runReconcile(): Promise<{ status: number; report: Record<string, unknown> }> {
+  const body = "{}";
+  const timestamp = String(nextReconcileTimestamp());
+  const key = Buffer.from(process.env.JOBS_SIGNING_KEY ?? "", "hex");
+  const headers = new Headers({ "content-type": "application/json" });
+  headers.set(JOBS_TIMESTAMP_HEADER, timestamp);
+  headers.set(
+    JOBS_SIGNATURE_HEADER,
+    signInternalRequest(key, "/api/internal/reconcile/run", timestamp, body),
+  );
+  const res = await reconcileRoute.POST(
+    new Request(new URL("/api/internal/reconcile/run", APP_ORIGIN), { method: "POST", headers, body }),
+  );
+  const json = (await res.json()) as { report?: Record<string, unknown> };
+  return { status: res.status, report: json.report ?? {} };
 }
 
 /** Draft → submit → signed job run: a published listing's id. */
