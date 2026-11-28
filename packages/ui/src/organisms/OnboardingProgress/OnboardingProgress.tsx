@@ -2,7 +2,7 @@ import type { ComponentPropsWithRef } from "react";
 import { cn } from "../../lib/cn";
 import { StepIndicator } from "../../molecules/StepIndicator";
 
-export const ONBOARDING_STEPS = ["Sign in", "Phone", "Birthdate", "PIN", "Done"] as const;
+export const ONBOARDING_STEPS = ["Sign in", "Phone", "Username", "Birthdate", "PIN", "Done"] as const;
 
 export type OnboardingProgressProps = Omit<ComponentPropsWithRef<"nav">, "children"> & {
   /** Zero-based index into ONBOARDING_STEPS. */

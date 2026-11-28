@@ -22,6 +22,7 @@ export * from "./DestinationChoice";
 export * from "./EarningsChart";
 export * from "./FilterPanel";
 export * from "./FunnelChart";
+export * from "./HandleForm";
 export * from "./HomeHero";
 export * from "./HowItWorks";
 export * from "./LineChart";
