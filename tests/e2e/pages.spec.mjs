@@ -102,6 +102,11 @@ function routesOnDisk() {
 const PUBLIC = [
   { route: "/", path: "/", label: "home" },
   { route: "/c/[category]", path: (s) => `/c/${s.category}`, label: "category" },
+  {
+    route: "/c/[category]",
+    path: (s) => `/c/${s.category}?sub=more-${s.category}`,
+    label: "category, one sub-category (decision #27)",
+  },
   { route: "/p/[id]", path: (s) => `/p/${s.product.id}`, label: "product" },
   {
     route: "/search",
@@ -112,6 +117,8 @@ const PUBLIC = [
   { route: "/search", path: "/search", label: "search without a query" },
   { route: "/deals", path: "/deals", label: "deals" },
   { route: "/help", path: "/help", label: "help" },
+  // decision #27: the "Contact us" form (public; the page reads the session in the browser only)
+  { route: "/contact", path: "/contact", label: "contact us" },
   { route: "/legal/terms", path: "/legal/terms", label: "terms" },
   { route: "/legal/privacy", path: "/legal/privacy", label: "privacy" },
   { route: "/legal/research", path: "/legal/research", label: "research notice" },
@@ -237,12 +244,14 @@ const CONSOLE_PAGES = [
   "/console/analytics/top",
   "/console/configuration",
   "/console/membership",
+  "/console/messages",
   "/console/moderation",
   "/console/payment-methods",
   "/console/promotions",
   "/console/reconciliation",
   "/console/reports",
   "/console/reviews",
+  "/console/store-news",
 ];
 const NOT_AVAILABLE = /^Not available$/i;
 const ADMIN = CONSOLE_PAGES.map((p) => ({ route: p, path: p, private: true, notH1: NOT_AVAILABLE }));

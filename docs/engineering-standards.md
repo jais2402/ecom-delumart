@@ -148,6 +148,8 @@ The end-to-end layer is plain Node scripts in `tests/e2e/*.spec.mjs` (the `playw
 | `reconciliation.spec.mjs` | Daily reconciliation, mismatch switch-off and turn-on |
 | `analytics.spec.mjs` | Super Admin analytics screens (mocked API) and, with `ADMIN_EMAIL`, unmocked |
 | `seo.spec.mjs` | Search-engine basics: robots.txt disallows the private paths and names the sitemap, sitemap.xml lists a product and no private path, canonical and Open Graph tags, valid JSON-LD (Product with the exact price in INR, BreadcrumbList, Organization and WebSite), search is noindex |
+| `store-news.spec.mjs` | Store news (decision #27): external link and email in the text refused, proposal waits and is cancelled, then runs: the storefront bar shows the text and its internal link, the public answer is text and link only; clearing through the queue; "Not available" for others |
+| `contact.spec.mjs` | Contact us (decision #27): topic and message required, a phone number refused without echo, a visitor's reply address and a signed-in player's message (no address field); Messages console lists without addresses, reveals the address, marks handled; "Not available" for others |
 | `filters.spec.mjs` | Category and search filters and sort: In stock, On sale, Shop, Zap and the price range change the result count to the count expected from the public catalogue and are kept in the address (a shared link restores them); keyboard toggling; Favourites and On sale first in the Sort menu; search keeps its text; no sideways scroll at 390px |
 | `tests/a11y/audit.js` | Accessibility audit of the main screens: landmarks, names, headings, touch targets, contrast, focus, in light and dark |
 
