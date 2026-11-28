@@ -112,6 +112,7 @@ const PUBLIC = [
   { route: "/search", path: "/search", label: "search without a query" },
   { route: "/deals", path: "/deals", label: "deals" },
   { route: "/help", path: "/help", label: "help" },
+  { route: "/contact", path: "/contact", label: "contact" },
   { route: "/legal/terms", path: "/legal/terms", label: "terms" },
   { route: "/legal/privacy", path: "/legal/privacy", label: "privacy" },
   { route: "/legal/research", path: "/legal/research", label: "research notice" },

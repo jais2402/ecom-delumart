@@ -5,7 +5,10 @@ const path = require('node:path');
 const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 // path, whether it needs a signed-in account, and whether the cart is filled first
 const pages = [
-  { path: '/' },
+  // the cookie and storage notice is on in every fresh browser, so every page below is audited with it; this entry
+  // dismisses it with "Got it", reloads to prove the dismissal is remembered, and audits the page without it
+  { path: '/', notice: 'shown' },
+  { path: '/', notice: 'dismissed', label: '/ (cookie notice dismissed)' },
   { path: '/c/impossible-tech' },
   { path: '/p/{product}' },
   { path: '/search?q=jar' },
@@ -24,6 +27,10 @@ const pages = [
   { path: '/deals' },
   { path: '/deals', mockSale: true, label: '/deals (with sale products)' },
   { path: '/help' },
+  // the help centre as FAQ accordions: the Search help filter, and an address anchor that opens its topic's first question
+  { path: '/help', faq: 'search', label: '/help (FAQ search)' },
+  { path: '/help#delivery', faq: 'anchor', label: '/help#delivery (FAQ anchor)' },
+  { path: '/contact' },
   { path: '/legal/terms' },
   { path: '/legal/privacy' },
   { path: '/legal/research' },
@@ -429,6 +436,31 @@ async function toBankStep(page, method) {
           await page.getByRole('dialog').waitFor();
         }
         if (entry.mockSale) await page.getByRole('list', { name: 'Products on sale' }).waitFor();
+        const noticeIssues = [];
+        const notice = page.getByRole('region', { name: 'Cookies and storage' });
+        if (entry.notice === 'dismissed') {
+          await notice.waitFor();
+          await notice.getByRole('button', { name: 'Got it' }).click();
+          await notice.waitFor({ state: 'detached' });
+          await page.reload({ waitUntil: 'networkidle' });
+          await page.getByRole('heading', { level: 1 }).first().waitFor();
+          await page.waitForTimeout(400);
+          if (await notice.count()) noticeIssues.push('NOTICE came back after "Got it" and a reload');
+        }
+        if (entry.faq === 'search') {
+          const box = page.getByRole('searchbox', { name: 'Search help' });
+          await box.fill('six-digit');
+          await page.getByRole('status').filter({ hasText: /\d+ questions? match/ }).waitFor();
+          if (!(await page.getByRole('button', { name: 'How does my PIN work?' }).count())) noticeIssues.push('FAQ search lost the PIN question');
+          if (await page.getByRole('button', { name: 'How do coupons work?' }).count()) noticeIssues.push('FAQ search kept an unrelated question');
+          if ((await page.getByRole('button', { name: 'How does my PIN work?' }).getAttribute('aria-expanded')) !== 'true') noticeIssues.push('FAQ search did not open the match');
+        }
+        if (entry.faq === 'anchor') {
+          const first = page.locator('#delivery-how button[aria-expanded]');
+          await first.waitFor();
+          if ((await first.getAttribute('aria-expanded')) !== 'true') noticeIssues.push('FAQ anchor #delivery did not open its first question');
+        }
+        if (entry.quickCart) await page.waitForTimeout(400);
         const key = `${entry.label || p} ${w} ${scheme}`;
         const r = await page.evaluate(pageFn);
         const focus = [];
@@ -453,6 +485,22 @@ async function toBankStep(page, method) {
           const rect = el.getBoundingClientRect(); const tab = document.querySelector('[data-tab-bar]'); const tabRect = tab && getComputedStyle(tab).display !== 'none' ? tab.getBoundingClientRect() : null;
           return { shown: rect.height > 0, h: rect.height, room: parseFloat(getComputedStyle(document.body).paddingBottom), overTabBar: !!tabRect && rect.bottom > tabRect.top + 1, tabH: tabRect ? tabRect.height : 0 };
         });
+        // the notice (when it is on the page) must sit above the tab bar, the quick cart and the price bar, never over them
+        const nb = await page.evaluate(() => {
+          const el = document.querySelector('[data-notice-bar]'); if (!el) return null;
+          const r = el.getBoundingClientRect();
+          const others = ['[data-tab-bar]', '[data-quick-cart]', '[data-price-bar]'].flatMap((q) => [...document.querySelectorAll(q)])
+            .filter((o) => getComputedStyle(o).display !== 'none' && o.getBoundingClientRect().height > 0);
+          const overlaps = others.filter((o) => { const q = o.getBoundingClientRect(); return r.bottom > q.top + 1 && r.top < q.bottom - 1; })
+            .map((o) => o.getAttribute('aria-label') || (o.hasAttribute('data-tab-bar') ? 'tab bar' : o.tagName));
+          return { h: r.height, vh: window.innerHeight, overlaps };
+        });
+        noticeIssues.forEach((x) => issues.push(x));
+        if (entry.notice === 'shown' && !nb) issues.push('NOTICE missing on a first visit');
+        if (entry.notice === 'dismissed' && nb) issues.push('NOTICE still shown');
+        if (nb && nb.overlaps.length) issues.push('NOTICE covers ' + nb.overlaps.join(', '));
+        if (nb && nb.h > nb.vh * 0.5) issues.push('NOTICE is ' + Math.round(nb.h) + 'px tall on a ' + nb.vh + 'px screen');
+        if (entry.notice === 'dismissed') await page.evaluate(() => { try { localStorage.removeItem('dm.notice.cookies.v1'); } catch {} });
         if (entry.quickCart && !bar) issues.push('QUICKCART bar missing');
         if (bar && bar.shown && bar.room < bar.h + bar.tabH) issues.push('QUICKCART page room ' + bar.room + ' < bar ' + bar.h + ' + tab bar ' + bar.tabH);
         if (bar && bar.shown && bar.overTabBar) issues.push('QUICKCART bar overlaps the tab bar');
