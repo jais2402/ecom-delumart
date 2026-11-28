@@ -22,7 +22,7 @@ import { buyMembershipFor } from "./membership-fixtures";
 
 /**
  * The daily reconciliation and the automatic purchase switch-off (migrations 0130 and 0131; execution plan step 10;
- * PRD R16 data operations; docs/decisions.md #20). Mismatches are planted as the database owner with triggers off
+ * PRD R16 data operations; docs/decisions.md #22). Mismatches are planted as the database owner with triggers off
  * (helpers.plant): they are impossible through the application.
  */
 const DAY_MS = 86_400_000;
