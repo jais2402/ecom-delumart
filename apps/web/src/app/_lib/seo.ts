@@ -141,6 +141,25 @@ export function breadcrumbJsonLd(origin: string, crumbs: readonly Crumb[]) {
   };
 }
 
+export interface FaqEntry {
+  question: string;
+  /** The answer as plain text, the same words the page shows. */
+  answer: string;
+}
+
+/** A FAQPage for questions that are all visible on the page, each with its answer as text. */
+export function faqJsonLd(entries: readonly FaqEntry[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: entries.map((entry) => ({
+      "@type": "Question",
+      name: entry.question,
+      acceptedAnswer: { "@type": "Answer", text: entry.answer },
+    })),
+  };
+}
+
 /** The home page's Organization and WebSite (with the site search) in one graph. */
 export function siteJsonLd(origin: string, description: string) {
   const base = absoluteUrl(origin, "/");
