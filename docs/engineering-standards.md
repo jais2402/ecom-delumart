@@ -122,6 +122,38 @@ Each row becomes one or more named tests. The full list of acceptance criteria i
 | UI | Price shows compact lakh/crore text with an exact accessible label | Component |
 | Journey | Sign up, receive ₹100 crore, buy, track delivery, see it in the collection | End to end |
 
+### 3.2 Browser tests
+
+The end-to-end layer is plain Node scripts in `tests/e2e/*.spec.mjs` (the `playwright` package, a `step()` helper, no runner) plus the accessibility audit `tests/a11y/audit.js`. They drive a running dev server through the real pages and the dev sign-in (`POST /api/v1/auth/dev/sign-in`, then the onboarding API with phone code `000000`).
+
+**Run them all** with `pnpm e2e`. It runs every spec one after another against `BASE_URL` (default `http://localhost:3000`), then the audit, prints a table of spec, result and steps, and exits non-zero if any failed. Prerequisites: a fresh dev database (`pnpm dev:setup`) and `RATE_LIMIT_MULTIPLIER=50 pnpm dev` running. Run one with `node tests/e2e/<name>.spec.mjs`. The script keeps the Super Admin order straight (only one account holds the role): `merchant` runs with `E2E_ADMIN_EMAIL=merge-admin@example.com`, the role is handed back to that account with `SUPER_ADMIN_EMAIL=... pnpm dev:setup`, and `analytics` then runs with `ADMIN_EMAIL`. Screenshots and logs go to `SHOT_DIR` (default a temporary folder).
+
+| Spec | What it covers |
+|---|---|
+| `pages.spec.mjs` | Every page (every `page.tsx` route) at 1280x900 and 390x844, by who may see it: status, h1, no error text, no console or page errors, no overflow, no broken images, no 5xx, focus rings, `no-store` on private pages. Fails if a route exists that is not in its list. |
+| `journey.spec.mjs` | Sign up to first purchase with the card, receipt, tracking, collection, sign-out |
+| `cart.spec.mjs` | Multi-item cart: signed-out cart, merge on sign-in, Express, remove, pay from balance, owned items |
+| `payments.spec.mjs` | DeluluPay: DeluluPay ID, net banking with the bank inbox, expired and wrong codes, Payments list, no real payment fields |
+| `address.spec.mjs` | Delivery addresses (PRD R5.2): add, default, edit, choose at checkout, seller never sees them, delete |
+| `membership.spec.mjs` | Delulu Plus: public page, purchase, badge, free Standard delivery, card with PIN |
+| `reviews.spec.mjs` | Ratings and reviews: verified owner, delayed visibility, edit, delete, no personal data |
+| `handle.spec.mjs` | The username step of onboarding: taken, reserved and look-alike names, step order |
+| `selling.spec.mjs` | Selling journey: locked routes, passport quiz, concept, shop registration and fee, public shop page |
+| `studio.spec.mjs` | Listing studio: drafts, validation, publish, moderation review, rejection and approval, hide |
+| `team.spec.mjs` | Shop team: invite, accept, workspace drafts, price proposals, removal, analytics exports |
+| `merchant.spec.mjs` | Merchant coupons, orders and earnings, reports, blocks, admin hide and appeal |
+| `sale.spec.mjs` | Sale price, price history, free delivery, earnings equation |
+| `platform-coupon.spec.mjs` | Platform campaign: delayed proposal, redemption, ledger split, budget |
+| `admin-actions.spec.mjs` | Super Admin delayed actions and versioned configuration, store news banner |
+| `reconciliation.spec.mjs` | Daily reconciliation, mismatch switch-off and turn-on |
+| `analytics.spec.mjs` | Super Admin analytics screens (mocked API) and, with `ADMIN_EMAIL`, unmocked |
+| `tests/a11y/audit.js` | Accessibility audit of the main screens: landmarks, names, headings, touch targets, contrast, focus, in light and dark |
+
+**Rules**
+- Every new page is added to `pages.spec.mjs` in the list for who can see it (public, signed-in buyer, newcomer, seller, Super Admin, or the "Not available" view of the console). The spec reads `apps/web/src/app/**/page.tsx` and fails when a route is missing from its lists, so a page cannot ship unswept.
+- Every new user flow gets a spec, or steps in an existing one, before it ships. A change that adds or alters a flow and no browser test is not done.
+- A failing browser test is fixed or the code is fixed; it is not skipped or loosened. The only allow-listed console noise is `KNOWN_NOISE` in `pages.spec.mjs`, each entry with its reason.
+
 ---
 
 ## 4. Review mechanism

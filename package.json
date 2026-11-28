@@ -12,6 +12,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
+    "e2e": "bash scripts/e2e-all.sh",
     "dev:setup": "node --experimental-strip-types --no-warnings --import ./scripts/ts-resolve.mjs scripts/dev-setup.ts",
     "dev:expedite-admin-actions": "node --experimental-strip-types --no-warnings --import ./scripts/ts-resolve.mjs scripts/dev-expedite-admin-actions.ts",
     "dev:age-reviews": "node --experimental-strip-types --no-warnings --import ./scripts/ts-resolve.mjs scripts/dev-age-reviews.ts",
