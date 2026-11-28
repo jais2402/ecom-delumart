@@ -465,7 +465,7 @@ async function toBankStep(page, method) {
         const r = await page.evaluate(pageFn);
         const focus = [];
         // screens that move focus to their heading on arrival start tabbing after it, not at the skip link
-        if (entry.flow) await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.blur(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
+        if (entry.flow || entry.faq) await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.blur(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
         const startedOnHeading = await page.evaluate(() => !!document.activeElement && /^H[1-6]$/.test(document.activeElement.tagName));
         await page.evaluate(() => document.activeElement && document.activeElement.blur());
         for (let i = 0; i < 15; i++) {

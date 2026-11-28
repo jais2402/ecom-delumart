@@ -19,6 +19,8 @@ export function FaqBrowser({ topics }: { topics: readonly FaqTopic[] }) {
     const hash = window.location.hash;
     const target = questionForAnchor(topics, hash);
     if (target === null) return;
+    // an address that names a question shows it even when a search had hidden it
+    setQuery("");
     setOpen((current) => new Set(current).add(target));
     // the browser scrolled before the answer opened; scroll again to where the anchor now is
     requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView());
