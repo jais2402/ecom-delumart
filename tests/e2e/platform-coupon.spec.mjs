@@ -282,7 +282,14 @@ try {
       const buyerBefore = await walletOf(buyerId);
       await buyer.goto(`/p/${productId}`);
       await buyer.getByRole("heading", { level: 1, name: productName }).waitFor();
+      // wait for hydration so the click adds to the cart instead of hitting a static button
+      await buyer.waitForLoadState("networkidle");
+      // wait for the cart write itself, so leaving the page cannot cancel it
+      const added = buyer.waitForResponse(
+        (r) => r.url().endsWith("/api/v1/cart/lines") && r.request().method() === "POST",
+      );
       await buyer.getByRole("button", { name: "Add to cart" }).click();
+      assert.equal((await added).status(), 200);
       await buyer.goto("/cart");
       await buyer.getByRole("heading", { level: 1, name: "Your cart" }).waitFor();
       await buyer.getByLabel("Coupon code").fill(CODE);

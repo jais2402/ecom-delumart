@@ -43,9 +43,9 @@ const handleOf = async (b: Browser): Promise<string> => {
   // the username chosen at onboarding (it cannot be changed afterwards); an empty update reads it
   const res = await b.call(profile.POST, "POST", "/api/v1/profile", { body: {} });
   expect(res.status).toBe(200);
-  const handle = (res.json as { handle: string | null }).handle;
-  expect(handle).toBeTruthy();
-  return handle ?? "";
+  const handle = res.json.handle;
+  expect(typeof handle).toBe("string");
+  return String(handle);
 };
 
 const getTeam = (b: Browser) => b.call(team.GET, "GET", "/api/v1/studio/team");
