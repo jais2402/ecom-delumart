@@ -1,5 +1,12 @@
 import "./server-only";
-import type { AdminActionPage, AdminActionView, Announcement, ConfigOverview } from "@delulu/db/runtime";
+import type {
+  AdminActionPage,
+  AdminActionView,
+  AdminStoreNews,
+  Announcement,
+  ConfigOverview,
+  PublicStoreNews,
+} from "@delulu/db/runtime";
 import { z } from "zod";
 
 /**
@@ -81,4 +88,37 @@ export function configOverviewView(o: ConfigOverview) {
 
 export function announcementView(a: Announcement) {
   return { id: a.id, key: a.key, value: a.value, effectiveFrom: a.effectiveFrom, announcedAt: a.announcedAt };
+}
+
+/** The live store announcement for the storefront: its text and link only (decision #27). */
+export function storeNewsView(n: PublicStoreNews | null) {
+  return n === null ? null : { text: n.text, link: n.link };
+}
+
+/** POST body of a store news proposal; the shape, the internal link and the screening are checked in core. */
+export const storeNewsBody = z.strictObject({
+  text: z.string().max(1_000),
+  link: z.string().max(400).nullable().optional(),
+  endsAt: z.string().max(64).nullable().optional(),
+  reason: z.string().max(1_000),
+});
+
+export const storeNewsClearBody = z.strictObject({ reason: z.string().max(1_000) });
+
+export function adminStoreNewsView(n: AdminStoreNews) {
+  return {
+    serverNow: n.serverNow,
+    delaySeconds: n.delaySeconds,
+    rules: { maxChars: n.rules.maxChars, maxDays: n.rules.maxDays },
+    current:
+      n.current === null
+        ? null
+        : {
+            text: n.current.text,
+            link: n.current.link,
+            endsAt: n.current.endsAt,
+            publishedAt: n.current.publishedAt,
+          },
+    pending: n.pending.map(actionView),
+  };
 }

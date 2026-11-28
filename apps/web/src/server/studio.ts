@@ -35,6 +35,8 @@ export const draftBody = z.strictObject({
   quantity: whole,
   offersExpress: z.boolean().optional(),
   freeStandardDelivery: z.boolean().optional(),
+  /** A sub-category of `category` (decision #27); the database checks it belongs. Omitted: the "More" default. */
+  subCategory: slug.optional(),
 });
 
 export const draftPatchBody = draftBody.partial();
@@ -102,6 +104,7 @@ export function checkDraft(b: z.infer<typeof draftBody>): DraftInput {
     quantity: b.quantity,
     offersExpress: b.offersExpress ?? false,
     freeStandardDelivery: b.freeStandardDelivery ?? false,
+    ...(b.subCategory === undefined ? {} : { subCategory: b.subCategory }),
   };
 }
 
@@ -119,6 +122,7 @@ export function checkDraftChanges(b: z.infer<typeof draftPatchBody>): DraftChang
   if (b.quantity !== undefined) out.quantity = b.quantity;
   if (b.offersExpress !== undefined) out.offersExpress = b.offersExpress;
   if (b.freeStandardDelivery !== undefined) out.freeStandardDelivery = b.freeStandardDelivery;
+  if (b.subCategory !== undefined) out.subCategory = b.subCategory;
   return out;
 }
 

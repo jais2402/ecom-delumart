@@ -19,7 +19,7 @@ import { rateAllowed } from "./rate-limit";
  * token is NOT forwarded to Supabase (Supabase's own captcha setting must stay off: it would need
  * the same single-use token).
  */
-export type ChallengeAction = "email_start" | "email_verify" | "phone_code";
+export type ChallengeAction = "email_start" | "email_verify" | "phone_code" | "contact";
 
 export const CHALLENGE_MESSAGE = "Complete the check below (it may have expired), then try again.";
 

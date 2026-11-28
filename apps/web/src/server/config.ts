@@ -190,6 +190,21 @@ export const SERVER_CONFIG = {
     eventsAddress: { scope: "analytics.events.address", by: "address", limit: 120, windowSeconds: 60 },
     /** Super Admin analytics reads per account (a dashboard makes several per view). */
     analyticsReadActor: { scope: "admin.analytics.actor", by: "actor", limit: 300, windowSeconds: 60 },
+    /**
+     * "Contact us" messages (decision #27): per client address (before anything else) and per signed-in
+     * account. The database also caps each account per 24 hours and all signed-out senders per hour.
+     */
+    contactAddress: { scope: "contact.write.address", by: "address", limit: 5, windowSeconds: 3_600 },
+    contactActor: { scope: "contact.write.actor", by: "actor", limit: 5, windowSeconds: 3_600 },
+    /** The public departments read (sub-categories and counts) per client address. */
+    departmentsAddress: {
+      scope: "catalog.departments.address",
+      by: "address",
+      limit: 120,
+      windowSeconds: 60,
+    },
+    /** Reply addresses the Super Admin reveals (each decrypts and is audited). */
+    contactRevealActor: { scope: "admin.contact.reveal.actor", by: "actor", limit: 30, windowSeconds: 3_600 },
   },
   /** Supabase Auth (apps/web/src/server/auth/supabase.ts). */
   auth: {

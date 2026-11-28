@@ -130,7 +130,8 @@ describe("page headers (fifth security review: CSP and private page caching)", (
         .replace("frame-src https://challenges.cloudflare.com; ", ""),
     ).toBe(plain);
     expect(plain).not.toContain("cloudflare");
-    expect([...CHALLENGE_PAGES]).toEqual(["/sign-in", "/onboarding/phone", "/onboarding/verify"]);
+    // decision #27: the "Contact us" form asks for the check too
+    expect([...CHALLENGE_PAGES]).toEqual(["/sign-in", "/onboarding/phone", "/onboarding/verify", "/contact"]);
     for (const p of CHALLENGE_PAGES) {
       expect(run(p).headers.get("content-security-policy")).toContain(
         "frame-src https://challenges.cloudflare.com",

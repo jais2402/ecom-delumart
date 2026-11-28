@@ -221,6 +221,8 @@ export interface ProductResponse {
   edition?: { issued: number; supply: number } | null;
   /** The usual price when the product is on sale; null or absent otherwise. Never invented. */
   referencePricePaise?: string | null;
+  /** The sub-category of its department (decision #27). */
+  subCategory?: { slug: string; name: string } | null;
 }
 
 /** GET /products/:id: a product, or a bare marker for one that was published and is no longer. */

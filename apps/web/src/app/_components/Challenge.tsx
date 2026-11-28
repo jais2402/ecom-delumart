@@ -13,7 +13,7 @@ import { useEffect, useId, useRef, useState } from "react";
  * widget resets and `onToken(null)` is called until a new token arrives. The token is kept in
  * memory only and sent with the request; the server checks it with Cloudflare.
  */
-export type ChallengeAction = "email_start" | "email_verify" | "phone_code";
+export type ChallengeAction = "email_start" | "email_verify" | "phone_code" | "contact";
 
 interface TurnstileOptions {
   sitekey: string;

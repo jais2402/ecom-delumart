@@ -4,16 +4,23 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as adminActionCancel from "../src/app/api/v1/admin/actions/[id]/cancel/route";
 import * as adminActions from "../src/app/api/v1/admin/actions/route";
 import * as adminConfig from "../src/app/api/v1/admin/config/route";
+import * as adminMessageHandled from "../src/app/api/v1/admin/messages/[id]/handled/route";
+import * as adminMessageReveal from "../src/app/api/v1/admin/messages/[id]/reveal-email/route";
+import * as adminMessage from "../src/app/api/v1/admin/messages/[id]/route";
+import * as adminMessages from "../src/app/api/v1/admin/messages/route";
 import * as adminPromotionChange from "../src/app/api/v1/admin/promotions/[id]/change/route";
 import * as adminPromotions from "../src/app/api/v1/admin/promotions/route";
 import * as adminReconciliation from "../src/app/api/v1/admin/reconciliation/route";
 import * as adminReviewHide from "../src/app/api/v1/admin/reviews/[id]/hide/route";
 import * as adminReviewRestore from "../src/app/api/v1/admin/reviews/[id]/restore/route";
 import * as adminReviews from "../src/app/api/v1/admin/reviews/route";
+import * as adminStoreNewsClear from "../src/app/api/v1/admin/store-news/clear/route";
+import * as adminStoreNews from "../src/app/api/v1/admin/store-news/route";
 import * as myReview from "../src/app/api/v1/me/reviews/[productId]/route";
 import * as membershipQuote from "../src/app/api/v1/memberships/quote/route";
 import * as memberships from "../src/app/api/v1/memberships/route";
 import * as productReview from "../src/app/api/v1/products/[id]/review/route";
+import * as studioSubCategory from "../src/app/api/v1/studio/products/[id]/sub-category/route";
 import type { RouteHandler } from "../src/server/http";
 import { serverSecrets, startTestApp, type TestApp } from "./helpers/app";
 import { Browser, type CallOptions, type CallResult, str } from "./helpers/browser";
@@ -338,6 +345,63 @@ const PRIVATE: PrivateRoute[] = [
     method: "POST",
     path: "/api/v1/admin/config",
     options: () => ({ body: { key: "fee_percent", value: "6", reason: "Test reason" } }),
+  },
+  // wave 2 (decision #27): store news, the Messages console and the studio sub-category
+  {
+    name: "admin store news",
+    handler: adminStoreNews.GET,
+    method: "GET",
+    path: "/api/v1/admin/store-news",
+    options: () => ({}),
+  },
+  {
+    name: "admin store news propose",
+    handler: adminStoreNews.POST,
+    method: "POST",
+    path: "/api/v1/admin/store-news",
+    options: () => ({ body: { text: "Hello shoppers", reason: "Test reason" } }),
+  },
+  {
+    name: "admin store news clear",
+    handler: adminStoreNewsClear.POST,
+    method: "POST",
+    path: "/api/v1/admin/store-news/clear",
+    options: () => ({ body: { reason: "Test reason" } }),
+  },
+  {
+    name: "admin messages",
+    handler: adminMessages.GET,
+    method: "GET",
+    path: "/api/v1/admin/messages",
+    options: () => ({}),
+  },
+  {
+    name: "admin message",
+    handler: adminMessage.GET,
+    method: "GET",
+    path: `/api/v1/admin/messages/${ID}`,
+    options: () => ({ params: { id: ID } }),
+  },
+  {
+    name: "admin message handled",
+    handler: adminMessageHandled.POST,
+    method: "POST",
+    path: `/api/v1/admin/messages/${ID}/handled`,
+    options: () => ({ params: { id: ID } }),
+  },
+  {
+    name: "admin message reveal email",
+    handler: adminMessageReveal.POST,
+    method: "POST",
+    path: `/api/v1/admin/messages/${ID}/reveal-email`,
+    options: () => ({ params: { id: ID } }),
+  },
+  {
+    name: "studio sub-category",
+    handler: studioSubCategory.POST,
+    method: "POST",
+    path: `/api/v1/studio/products/${ID}/sub-category`,
+    options: () => ({ params: { id: ID }, body: { subCategory: "smart-home" } }),
   },
 ];
 

@@ -19,6 +19,7 @@ import type {
   CompanyReceipt,
   CouponTerms,
   CreatorAccess,
+  Department,
   Earnings,
   EarningsTotals,
   Inventory,
@@ -168,6 +169,24 @@ export function productView(p: CatalogProduct) {
     stockBand: p.stockBand,
     edition: p.edition && { issued: p.edition.issued, supply: p.edition.supply },
     referencePricePaise: p.referencePricePaise === null ? null : paise(p.referencePricePaise),
+    // 0150: the sub-category of its department (public reference data)
+    subCategory: p.subCategory && { slug: p.subCategory.slug, name: p.subCategory.name },
+  };
+}
+
+/** A department with its sub-categories and published-product counts (public; named fields only). */
+export function departmentView(d: Department) {
+  return {
+    slug: d.slug,
+    name: d.name,
+    blurb: d.blurb,
+    count: d.count,
+    subCategories: d.subCategories.map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      isDefault: s.isDefault,
+      count: s.count,
+    })),
   };
 }
 
@@ -449,6 +468,7 @@ export function listingView(l: Listing) {
     id: l.productId,
     status: l.status,
     category: l.category,
+    subCategory: l.subCategory,
     inventoryMode: l.inventoryMode,
     quantity: l.quantity,
     offersExpress: l.offersExpress,

@@ -36,7 +36,7 @@ export function isPrivatePage(pathname: string): boolean {
  * only, and only the pages that render the challenge widget allow it.
  */
 export const CHALLENGE_ORIGIN = "https://challenges.cloudflare.com";
-export const CHALLENGE_PAGES = ["/sign-in", "/onboarding/phone", "/onboarding/verify"] as const;
+export const CHALLENGE_PAGES = ["/sign-in", "/onboarding/phone", "/onboarding/verify", "/contact"] as const;
 
 export function usesChallenge(pathname: string): boolean {
   return (CHALLENGE_PAGES as readonly string[]).includes(pathname.replace(/\/$/, "") || "/");

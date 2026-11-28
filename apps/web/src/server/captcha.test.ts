@@ -112,6 +112,14 @@ describe("ninth review, major 2a: Turnstile is verified on the server", () => {
     }
   });
 
+  it("wave 2 (decision #27): the contact form's token is bound to the action 'contact'; a sign-in token is refused there and vice versa", async () => {
+    const v = verifier(good({ action: "contact" }));
+    await requireChallenge("contact-1", "contact", v.deps);
+    expect(await codeOf(requireChallenge("contact-2", "email_start", v.deps))).toBe("CAPTCHA_FAILED");
+    const w = verifier(good());
+    expect(await codeOf(requireChallenge("sign-in-1", "contact", w.deps))).toBe("CAPTCHA_FAILED");
+  });
+
   it("major 2a: single use: a token presented twice is refused the second time, even when the verifier says yes", async () => {
     const v = verifier(good());
     await requireChallenge("same-token", "email_start", v.deps);
