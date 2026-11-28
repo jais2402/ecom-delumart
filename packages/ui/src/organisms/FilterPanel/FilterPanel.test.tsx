@@ -51,4 +51,46 @@ describe("FilterPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(h.onReset).toHaveBeenCalled();
   });
+  it("draws In stock, On sale and Shop only when asked, and reports each change", async () => {
+    const onInStockOnlyChange = vi.fn();
+    const onOnSaleOnlyChange = vi.fn();
+    const onShopChange = vi.fn();
+    setup({
+      inStockOnly: false,
+      onInStockOnlyChange,
+      onSaleOnly: true,
+      onOnSaleOnlyChange,
+      shops: ["Alpha Shop", "Beta Shop"],
+      shop: "",
+      onShopChange,
+    });
+    await userEvent.click(screen.getByRole("switch", { name: "In stock" }));
+    expect(onInStockOnlyChange).toHaveBeenCalledWith(true);
+    expect(screen.getByRole("switch", { name: "On sale" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("switch", { name: "On sale" }));
+    expect(onOnSaleOnlyChange).toHaveBeenCalledWith(false);
+    await userEvent.selectOptions(screen.getByLabelText("Shop"), "Beta Shop");
+    expect(onShopChange).toHaveBeenCalledWith("Beta Shop");
+  });
+  it("leaves the new controls out when they are not wired, and hides the shop select for one shop", () => {
+    setup();
+    expect(screen.queryByRole("switch", { name: "In stock" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Shop")).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Delivery speed" })).toBeInTheDocument();
+  });
+  it("keeps every new control reachable by keyboard in reading order", async () => {
+    setup({
+      onInStockOnlyChange: vi.fn(),
+      onOnSaleOnlyChange: vi.fn(),
+      shops: ["A", "B"],
+      onShopChange: vi.fn(),
+    });
+    // two category buttons, the two price selects, then the new controls
+    for (let i = 0; i < 5; i++) await userEvent.tab();
+    expect(screen.getByRole("switch", { name: "In stock" })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("switch", { name: "On sale" })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByLabelText("Shop")).toHaveFocus();
+  });
 });

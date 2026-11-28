@@ -43,7 +43,7 @@ export type ProductCardProps = Omit<ComponentPropsWithRef<"article">, "children"
    * drawn without this prop.
    */
   delivery?: { standardArrival: string; zapReady?: string };
-  /** Room for a rating summary under the name. Nothing is drawn when absent; there is no rating data yet. */
+  /** The rating line under the name (a `CardRating`). Nothing is drawn when absent: a product with no public reviews has none. */
   rating?: ReactNode;
 };
 

@@ -22,6 +22,17 @@ export type FilterPanelProps = Omit<ComponentPropsWithRef<"form">, "children" | 
   onPriceChange: (range: { min: string; max: string }) => void;
   zapOnly: boolean;
   onZapOnlyChange: (zapOnly: boolean) => void;
+  /** "In stock": draw the switch only when `onInStockOnlyChange` is given. */
+  inStockOnly?: boolean;
+  onInStockOnlyChange?: (inStockOnly: boolean) => void;
+  /** "On sale": draw the switch only when `onOnSaleOnlyChange` is given. */
+  onSaleOnly?: boolean;
+  onOnSaleOnlyChange?: (onSaleOnly: boolean) => void;
+  /** Shop names present in the results; the "Shop" select is drawn only when there are two or more and `onShopChange` is given. */
+  shops?: readonly string[];
+  /** The chosen shop name, or "" for all shops. */
+  shop?: string;
+  onShopChange?: (shop: string) => void;
   onReset?: () => void;
 };
 
@@ -36,6 +47,13 @@ export function FilterPanel({
   onPriceChange,
   zapOnly,
   onZapOnlyChange,
+  inStockOnly = false,
+  onInStockOnlyChange,
+  onSaleOnly = false,
+  onOnSaleOnlyChange,
+  shops,
+  shop = "",
+  onShopChange,
   onReset,
   className,
   ...props
@@ -44,6 +62,10 @@ export function FilterPanel({
   const minId = `${uid}-min`;
   const maxId = `${uid}-max`;
   const zapId = `${uid}-zap`;
+  const stockId = `${uid}-stock`;
+  const saleId = `${uid}-sale`;
+  const shopId = `${uid}-shop`;
+  const showShops = onShopChange !== undefined && shops !== undefined && shops.length > 1;
   return (
     <form
       aria-label="Filters"
@@ -114,12 +136,49 @@ export function FilterPanel({
           </Select>
         </div>
       </fieldset>
-      <div className="flex items-center justify-between gap-3">
-        <span id={zapId} className="text-base text-fg">
-          Zap available
-        </span>
-        <Switch aria-labelledby={zapId} checked={zapOnly} onCheckedChange={onZapOnlyChange} />
-      </div>
+      {onInStockOnlyChange || onOnSaleOnlyChange ? (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 font-display text-xl font-bold text-fg">Show only</legend>
+          {onInStockOnlyChange ? (
+            <div className="flex items-center justify-between gap-3">
+              <span id={stockId} className="text-base text-fg">
+                In stock
+              </span>
+              <Switch aria-labelledby={stockId} checked={inStockOnly} onCheckedChange={onInStockOnlyChange} />
+            </div>
+          ) : null}
+          {onOnSaleOnlyChange ? (
+            <div className="flex items-center justify-between gap-3">
+              <span id={saleId} className="text-base text-fg">
+                On sale
+              </span>
+              <Switch aria-labelledby={saleId} checked={onSaleOnly} onCheckedChange={onOnSaleOnlyChange} />
+            </div>
+          ) : null}
+        </fieldset>
+      ) : null}
+      {showShops ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={shopId}>Shop</Label>
+          <Select id={shopId} value={shop} onChange={(event) => onShopChange?.(event.target.value)}>
+            <option value="">All shops</option>
+            {shops.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : null}
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 font-display text-xl font-bold text-fg">Delivery speed</legend>
+        <div className="flex items-center justify-between gap-3">
+          <span id={zapId} className="text-base text-fg">
+            Zap available
+          </span>
+          <Switch aria-labelledby={zapId} checked={zapOnly} onCheckedChange={onZapOnlyChange} />
+        </div>
+      </fieldset>
       {onReset ? (
         <Button type="button" variant="secondary" onClick={onReset}>
           Clear filters

@@ -3,6 +3,7 @@ export * from "./BalancePill";
 export * from "./BentoTile";
 export * from "./Breadcrumbs";
 export * from "./CardNumber";
+export * from "./CardRating";
 export * from "./CategoryIconTile";
 export * from "./CategoryThumb";
 export * from "./CheckoutSection";

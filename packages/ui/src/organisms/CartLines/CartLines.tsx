@@ -14,6 +14,14 @@ export type CartLine = {
   hue: number;
   quantity: number;
   unitPricePaise: bigint;
+  /**
+   * The usual price of one unit, struck through beside the price. It is the server's own figure
+   * (the honest reference price) and is drawn only for a single unit; this component does no
+   * arithmetic on money.
+   */
+  usualUnitPricePaise?: bigint;
+  /** "You save" for the whole line, worked out on the server; drawn as given, never computed here. */
+  savingPaise?: bigint;
   href?: string;
   /** Description of the imagined product photo; the art is decorative when omitted. */
   imageAlt?: string;
@@ -102,11 +110,33 @@ export function CartLines({ groups, onRemove, emptyAction, className, ...props }
                         line.name
                       )}
                     </p>
-                    <Price
-                      amountPaise={line.unitPricePaise * BigInt(line.quantity)}
-                      display="exact"
-                      className={cn("text-lg font-bold", line.issue && "line-through")}
-                    />
+                    <p className="flex flex-wrap items-baseline gap-x-2">
+                      <Price
+                        amountPaise={line.unitPricePaise * BigInt(line.quantity)}
+                        display="exact"
+                        className={cn("text-lg font-bold", line.issue && "line-through")}
+                      />
+                      {line.usualUnitPricePaise !== undefined && line.quantity === 1 && !line.issue ? (
+                        <span className="text-fg-muted">
+                          <span className="sr-only">Usual price </span>
+                          <Price
+                            amountPaise={line.usualUnitPricePaise}
+                            display="exact"
+                            className="text-sm font-normal text-fg-muted line-through"
+                          />
+                        </span>
+                      ) : null}
+                    </p>
+                    {line.savingPaise !== undefined && !line.issue ? (
+                      <p data-testid="line-saving" className="text-sm font-bold text-accent">
+                        You save{" "}
+                        <Price
+                          amountPaise={line.savingPaise}
+                          display="exact"
+                          className="text-sm font-bold text-accent"
+                        />
+                      </p>
+                    ) : null}
                     {line.quantity > 1 ? (
                       <p className="text-sm text-fg-muted">
                         Quantity {line.quantity} ×{" "}
