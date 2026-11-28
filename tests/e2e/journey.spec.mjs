@@ -320,8 +320,15 @@ try {
   });
 
   await step("sign out, then /account redirects to sign-in", async () => {
-    await page.goto("/");
-    await page.getByRole("link", { name: "Account" }).first().click(); // opens the account menu
+    await page.goto("/", { waitUntil: "networkidle" });
+    // The trigger is a real link until the page hydrates; retry until the menu actually opens.
+    const trigger = page.getByRole("link", { name: "Account" }).first();
+    for (let i = 0; i < 5; i += 1) {
+      if (!page.url().endsWith("/")) await page.goto("/", { waitUntil: "networkidle" });
+      await trigger.click();
+      if ((await trigger.getAttribute("aria-expanded")) === "true") break;
+      await page.waitForTimeout(500);
+    }
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.getByRole("link", { name: "Sign in" }).waitFor();
     await page.goto("/account");
