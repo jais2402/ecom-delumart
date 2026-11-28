@@ -3,7 +3,7 @@
  * The web calls run as app_web for the admin's session; the database function checks the Super Admin itself and
  * answers FORBIDDEN to anyone else before reading anything. The step that writes the history is in ./jobs.
  */
-import { parseReconciliationRun, type ReconciliationRun } from "@delulu/core";
+import { parseReconciliationRuns, type ReconciliationRun } from "@delulu/core";
 import type { Pool } from "pg";
 import { asWeb, one } from "./command";
 
@@ -19,6 +19,12 @@ export interface ReconciliationOverview {
   purchases: PurchasesSwitchView;
   /** Most recent first. */
   runs: ReconciliationRun[];
+  /** Rows of the history this build could not read (skipped, not fatal). */
+  unreadable: number;
+  /** A clean check is repeated at most this often; the same mismatch is stored at most this often. */
+  intervalSeconds: number;
+  /** The last run is reported stale after this long. */
+  staleSeconds: number;
 }
 
 const iso = (v: unknown): string => new Date(String(v)).toISOString();
@@ -40,14 +46,19 @@ export async function adminReconciliation(
 ): Promise<ReconciliationOverview> {
   const limit = Math.min(Math.max(Math.trunc(input.limit ?? 30), 1), 100);
   return asWeb(pool, input.authSessionId, async (c) => {
-    const body = await one<{ purchases: unknown; runs: Record<string, unknown>[] }>(
-      c,
-      "SELECT core.admin_reconciliation($1) AS r",
-      [limit],
-    );
+    const body = await one<{
+      purchases: unknown;
+      runs: Record<string, unknown>[];
+      intervalSeconds: number;
+      staleSeconds: number;
+    }>(c, "SELECT core.admin_reconciliation($1) AS r", [limit]);
+    const parsed = parseReconciliationRuns(body.runs.map((run) => ({ ...run, ranAt: iso(run.ranAt) })));
     return {
       purchases: purchasesSwitchOf(body.purchases),
-      runs: body.runs.map((run) => parseReconciliationRun({ ...run, ranAt: iso(run.ranAt) })),
+      runs: parsed.runs,
+      unreadable: parsed.unreadable,
+      intervalSeconds: Number(body.intervalSeconds),
+      staleSeconds: Number(body.staleSeconds),
     };
   });
 }

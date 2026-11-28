@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   parseReconciliationRun,
+  parseReconciliationRuns,
   RECONCILIATION_TERMS,
   type ReconciliationTerm,
   reconciliationTermLabel,
@@ -26,8 +27,15 @@ describe("daily reconciliation terms (execution plan step 10, PRD R16)", () => {
         "PLATFORM_MINT",
         "MEMBERSHIP_PRICES",
         "GRANTS",
+        "COMPANY_REGISTRATION_RECORDS",
+        "UNBACKED_EVENTS",
+        "PURCHASE_JOURNALS_HAVE_ORDERS",
+        "ORDERS_MATCH_POSTINGS",
         "STOCK_MATCHES_UNITS",
+        "EDITION_SUPPLY",
+        "ISSUED_UNITS_MATCH_ORDERS",
         "ONE_OUTCOME_PER_PAYMENT",
+        "ONE_JOURNAL_PER_PAYMENT",
       ]),
     );
   });
@@ -70,5 +78,13 @@ describe("daily reconciliation terms (execution plan step 10, PRD R16)", () => {
         expect(run.failingTerms).toEqual(failing as ReconciliationTerm[]);
       }),
     );
+  });
+
+  it("an odd row in the history is skipped and counted, the others are kept", () => {
+    const good = { ...BASE, ok: true, failingTerms: [], totals: {} };
+    const odd = { ...BASE, ok: false, failingTerms: ["FROM_THE_FUTURE"], totals: {} };
+    const { runs, unreadable } = parseReconciliationRuns([good, odd, { nonsense: 1 }, good]);
+    expect(runs).toHaveLength(2);
+    expect(unreadable).toBe(2);
   });
 });

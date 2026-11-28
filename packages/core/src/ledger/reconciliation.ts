@@ -30,10 +30,37 @@ export const RECONCILIATION_TERMS = [
   },
   { name: "MEMBERSHIP_PRICES", label: "Membership sink equals the prices on the membership records" },
   { name: "GRANTS", label: "Starting and relief grants minted equal the grant records" },
+  {
+    name: "COMPANY_REGISTRATION_RECORDS",
+    label: "Company registration sink and sponsorship mint equal the registration records",
+  },
+  {
+    name: "UNBACKED_EVENTS",
+    label:
+      "Every journal that mints or sinks money, or compensates, reverses or retires, has its record or an audit row",
+  },
+  { name: "PURCHASE_JOURNALS_HAVE_ORDERS", label: "Every purchase journal belongs to an order" },
+  {
+    name: "ORDERS_MATCH_POSTINGS",
+    label:
+      "Each order's buyer debit equals its total and each seller's credit equals its net, to that seller",
+  },
   { name: "STOCK_MATCHES_UNITS", label: "Stock counts equal the units that are available" },
+  {
+    name: "EDITION_SUPPLY",
+    label: "An exclusive edition's supply equals its available, issued, retired and revoked units",
+  },
+  {
+    name: "ISSUED_UNITS_MATCH_ORDERS",
+    label: "Every issued unit is on an order line with an ownership, and every ordered unit is issued",
+  },
   {
     name: "ONE_OUTCOME_PER_PAYMENT",
     label: "Every successful payment has exactly one order, registration or membership",
+  },
+  {
+    name: "ONE_JOURNAL_PER_PAYMENT",
+    label: "Every successful payment has exactly one journal of the right kind",
   },
   { name: "UNEXPLAINED", label: "The supply identity failed on a term this list does not name" },
 ] as const;
@@ -91,4 +118,24 @@ export function parseReconciliationRun(raw: Record<string, unknown>): Reconcilia
     switchedOff: raw.switchedOff === true,
     totals,
   };
+}
+
+/**
+ * The runs of a stored history, each parsed on its own: a row that cannot be read is skipped and counted instead of
+ * blanking the whole page.
+ */
+export function parseReconciliationRuns(rows: readonly Record<string, unknown>[]): {
+  runs: ReconciliationRun[];
+  unreadable: number;
+} {
+  const runs: ReconciliationRun[] = [];
+  let unreadable = 0;
+  for (const row of rows) {
+    try {
+      runs.push(parseReconciliationRun(row));
+    } catch {
+      unreadable += 1;
+    }
+  }
+  return { runs, unreadable };
 }

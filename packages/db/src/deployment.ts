@@ -58,7 +58,7 @@ export interface AdminHealth {
   /** The daily reconciliation (0131): the last run's time (ISO, UTC, to the second) and status. */
   reconciliation: {
     lastRunAt: string | null;
-    status: "ok" | "mismatch" | "never";
+    status: "ok" | "mismatch" | "stale" | "never";
     failingTerms: string[];
     purchasesEnabled: boolean;
   };
@@ -78,7 +78,9 @@ export async function adminHealth(pool: Pool, input: { authSessionId: string }):
       reconciliation: {
         lastRunAt: r.reconciliation?.lastRunAt ?? null,
         status:
-          r.reconciliation?.status === "ok" || r.reconciliation?.status === "mismatch"
+          r.reconciliation?.status === "ok" ||
+          r.reconciliation?.status === "mismatch" ||
+          r.reconciliation?.status === "stale"
             ? r.reconciliation.status
             : "never",
         failingTerms: Array.isArray(r.reconciliation?.failingTerms)

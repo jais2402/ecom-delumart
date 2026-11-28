@@ -11,9 +11,17 @@ import { mapCommandError, one, requireUuid } from "./command";
 import type { FieldCode } from "./listing";
 import { withTransaction } from "./transaction";
 
-async function asJobs<T>(pool: Pool, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+async function asJobs<T>(
+  pool: Pool,
+  fn: (c: PoolClient) => Promise<T>,
+  timeouts: { lockTimeout?: string; statementTimeout?: string } = {},
+): Promise<T> {
   try {
-    return await withTransaction(pool, fn, { role: "app_jobs", lockTimeout: "2s", statementTimeout: "30s" });
+    return await withTransaction(pool, fn, {
+      role: "app_jobs",
+      lockTimeout: timeouts.lockTimeout ?? "2s",
+      statementTimeout: timeouts.statementTimeout ?? "30s",
+    });
   } catch (error) {
     throw mapCommandError(error);
   }
@@ -242,39 +250,61 @@ export async function membershipExpiryStep(pool: Pool, limit = 200): Promise<Mem
 export interface ReconciliationStepResult {
   /** The last run was ok and younger than the interval: nothing was checked or stored. */
   skipped: boolean;
+  /** A run record was written (a repeat of the same mismatch inside the interval is checked but not stored). */
+  stored: boolean;
   ok: boolean;
-  /** The stored run's id; null when skipped. */
+  /** The stored run's id; null when skipped or not stored. */
   runId: string | null;
   ranAt: string;
   /** The identities that failed, by name; empty when ok or skipped. */
   failingTerms: ReconciliationTerm[];
   /** This run turned the purchases switch off. */
   switchedOff: boolean;
+  /** A mismatch was found but the lock for the switch-off timed out; the run is stored and the next run retries. */
+  switchOffFailed: boolean;
+}
+
+export interface ReconciliationStepOptions {
+  /** PostgreSQL lock_timeout for the step (from the web server's jobs configuration). */
+  lockTimeout?: string;
+  /** PostgreSQL statement_timeout for the step: the check reads every posting. */
+  statementTimeout?: string;
 }
 
 /**
- * The reconciliation.daily step (migration 0130): judges the books in one snapshot, stores an append-only run record
- * and, on a mismatch, turns the purchases switch OFF (audited, once), writes one outbox alert and reports the failing
- * identities by name. Never turns anything on. Idempotent and safe under concurrent runs (they take turns); a clean
- * run is skipped while the last one is younger than the configured interval.
+ * The reconciliation.daily step (migrations 0130 and 0132): judges the books in one snapshot, stores an append-only run
+ * record and, on a mismatch, turns the purchases switch OFF (audited, never on), writes one outbox alert and reports the
+ * failing identities by name. Idempotent and safe under concurrent runs (they take turns); a clean run is skipped while
+ * the last one is younger than the configured interval; a repeated mismatch is stored at most once per interval, but the
+ * switch-off is re-attempted on every run. The lock and statement timeouts come from the caller's configuration.
  */
-export async function reconciliationStep(pool: Pool): Promise<ReconciliationStepResult> {
-  const r = await asJobs(pool, (c) =>
-    one<{
-      skipped: boolean;
-      ok: boolean;
-      runId?: string;
-      ranAt: string;
-      failingTerms?: ReconciliationTerm[];
-      switchedOff?: boolean;
-    }>(c, "SELECT core.reconciliation_step() AS r", []),
+export async function reconciliationStep(
+  pool: Pool,
+  options: ReconciliationStepOptions = {},
+): Promise<ReconciliationStepResult> {
+  const r = await asJobs(
+    pool,
+    (c) =>
+      one<{
+        skipped: boolean;
+        stored?: boolean;
+        ok: boolean;
+        runId?: string | null;
+        ranAt: string;
+        failingTerms?: ReconciliationTerm[];
+        switchedOff?: boolean;
+        switchOffFailed?: boolean;
+      }>(c, "SELECT core.reconciliation_step() AS r", []),
+    options,
   );
   return {
     skipped: r.skipped === true,
+    stored: r.stored === true,
     ok: r.ok === true,
     runId: r.runId ?? null,
     ranAt: new Date(r.ranAt).toISOString(),
     failingTerms: r.failingTerms ?? [],
     switchedOff: r.switchedOff === true,
+    switchOffFailed: r.switchOffFailed === true,
   };
 }

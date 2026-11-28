@@ -203,7 +203,13 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
       await whilePlanted(
         ["UPDATE ledger.posting SET amount = amount - 1 WHERE id = $1", [id]],
         ["UPDATE ledger.posting SET amount = amount + 1 WHERE id = $1", [id]],
-        () => detectedAndSwitchedOffOnce(["JOURNALS_BALANCED", "WALLETS_MATCH_POSTINGS"]),
+        // the order's buyer debit no longer equals its total either (0132)
+        () =>
+          detectedAndSwitchedOffOnce([
+            "JOURNALS_BALANCED",
+            "WALLETS_MATCH_POSTINGS",
+            "ORDERS_MATCH_POSTINGS",
+          ]),
       );
     });
 
