@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { siteOrigin } from "@/server/site-origin";
 import { CartSync } from "./_components/CartSync";
+import { CookieNotice } from "./_components/CookieNotice";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <CartSync />
         {children}
+        <CookieNotice />
       </body>
     </html>
   );
