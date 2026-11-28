@@ -3201,6 +3201,8 @@ describe("money attacks (security review)", () => {
         // 0041: the owner's coupons; 0042: earnings and inventory
         "core.my_coupons()",
         "core.my_earnings(integer)",
+        // 0120: the owner's analytics and the rows of the two CSV exports (whole days, no buyer)
+        "core.my_earnings_export(integer)",
         "core.my_inventory()",
         // 0110: the actor's own membership status (read only; the clock decides, no money moves)
         "core.my_membership()",
@@ -3208,6 +3210,7 @@ describe("money attacks (security review)", () => {
         // 0058: the buyer's own order destination
         "core.my_order_delivery(uuid)",
         "core.my_orders(uuid,integer)",
+        "core.my_orders_export(integer)",
         // 0103: the actor's own payment attempts (read only)
         "core.my_payment_attempt(uuid)",
         "core.my_payments(text,integer)",
@@ -3217,9 +3220,13 @@ describe("money attacks (security review)", () => {
         // 0078: the actor's own review of a product and whether they may write one
         "core.my_review(uuid)",
         "core.my_saves(uuid,integer)",
+        "core.my_seller_analytics(integer)",
         "core.my_seller_order(text)",
         "core.my_seller_orders(text,integer)",
         "core.my_statement(bigint,integer)",
+        // 0121: the owner's Team page and the invitee's own invitations (handles only; no money moves)
+        "core.my_team()",
+        "core.my_team_invitations()",
         "core.my_wallet()",
         "core.owns_products(uuid[])",
         "core.page_size(integer)",
@@ -3268,10 +3275,27 @@ describe("money attacks (security review)", () => {
         // 0041: a store's public coupons (public data)
         "core.store_coupons(text)",
         "core.store_products(text,uuid,integer)",
+        // 0121: the shop team: the owner's commands (invite by handle, revoke, remove, assign a draft, decide a
+        // price proposal), the invitee's answer and leaving (no money moves, no ledger table is written)
+        "core.team_assign_draft(uuid,uuid)",
+        // 0123: the invitee declines and blocks a company's invitations, and lifts it
+        "core.team_block_inviter(uuid)",
+        "core.team_decide_proposal(uuid,boolean)",
+        "core.team_invite(text)",
+        "core.team_leave()",
+        "core.team_remove(uuid)",
+        "core.team_respond(uuid,boolean)",
+        "core.team_revoke_invite(uuid)",
+        "core.team_unblock_inviter(uuid)",
         "core.unblock_store(uuid)",
         "core.unsave_product(uuid)",
         "core.update_profile(text,jsonb,boolean)",
-        "core.warehouse_set_zap_hub(uuid,boolean)", // eighth review (0060): the journal policy's question (a party to the journal, and its
+        "core.warehouse_set_zap_hub(uuid,boolean)",
+        // 0121: the worker's limited view and price proposals (a proposal changes no price; only the owner's approval does)
+        "core.worker_drafts()",
+        "core.worker_propose_price(uuid,bigint)",
+        "core.worker_withdraw_proposal(uuid)",
+        // eighth review (0060): the journal policy's question (a party to the journal, and its
         // order, if any, is the actor's own as buyer); answers only for the actor
         "ledger.journal_readable(uuid)",
       ]);

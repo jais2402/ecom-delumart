@@ -73,6 +73,33 @@ export interface Earnings {
   topProducts: { productId: string; name: string; units: number; grossPaise: string }[];
 }
 
+/** GET /api/v1/studio/analytics (migration 0120): whole days; a suppressed cell carries null figures. */
+export interface SellerAnalytics {
+  periodDays: number;
+  from: string;
+  to: string;
+  timeZone: string;
+  minCell: number;
+  coupons: {
+    couponId: string;
+    code: string;
+    kind: "PERCENT" | "FLAT";
+    isPublic: boolean;
+    status: string;
+    suppressed: boolean;
+    redemptions: number | null;
+    orders: number | null;
+    discountGivenPaise: string | null;
+    revenuePaise: string | null;
+  }[];
+  speedMix: {
+    speed: "STANDARD" | "EXPRESS" | "ZAP";
+    suppressed: boolean;
+    orders: number | null;
+    revenuePaise: string | null;
+  }[];
+}
+
 export interface BrandProgress {
   qualifyingGrossPaise: string;
   eligibleBuyers: number;

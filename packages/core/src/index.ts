@@ -4,6 +4,7 @@ export * from "./card/index";
 export * from "./console-config/index";
 export * from "./errors/index";
 export * from "./experiments/index";
+export * from "./export/index";
 export * from "./fulfilment/index";
 export * from "./identity/index";
 export * from "./ledger/index";

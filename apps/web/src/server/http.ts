@@ -91,6 +91,7 @@ const STATUS: Record<ErrorCode, number> = {
   RELIEF_LIMIT: 409,
   COMPANY_FEE_REQUIRED: 403,
   DRAFT_LIMIT: 409,
+  TEAM_FULL: 409,
   PUBLISH_LIMIT: 409,
   CAPACITY_EXCEEDED: 409,
   NOT_EDITABLE: 409,
@@ -287,6 +288,8 @@ export interface ApiResult {
   status?: number;
   json: unknown;
   setCookies?: readonly string[];
+  /** A file instead of JSON (seller CSV exports): always private, never cached, never sniffed. */
+  file?: { body: string; contentType: string; filename: string; headers?: Record<string, string> };
 }
 
 export interface RouteOptions<B, Q> {
@@ -388,6 +391,13 @@ export function route<B = Record<string, never>, Q = Record<string, never>>(
         "cache-control": publicRoute ? (options.publicCache ?? PUBLIC_CACHE) : PRIVATE_CACHE,
       });
       for (const cookie of result.setCookies ?? []) headers.append("set-cookie", cookie);
+      if (result.file !== undefined) {
+        headers.set("content-type", result.file.contentType);
+        headers.set("content-disposition", `attachment; filename="${result.file.filename}"`);
+        headers.set("x-content-type-options", "nosniff");
+        for (const [k, v] of Object.entries(result.file.headers ?? {})) headers.set(k, v);
+        return new Response(result.file.body, { status: result.status ?? 200, headers });
+      }
       return new Response(JSON.stringify(result.json), { status: result.status ?? 200, headers });
     } catch (error) {
       return errorResponse(error, errorCache);

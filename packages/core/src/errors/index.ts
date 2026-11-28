@@ -105,6 +105,8 @@ export const ERROR_CODES = [
   // Delulu Plus (PRD R5.5, R10; migration 0110): the player already has a running membership and its
   // renewal is not open (or already waiting)
   "MEMBERSHIP_ACTIVE",
+  // shop team (migration 0121): the company's seats (people plus waiting invitations) are all taken
+  "TEAM_FULL",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -1,6 +1,9 @@
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { updateProfile } from "../src/profile";
 import { saveReview } from "../src/review";
+import { myEarningsExport, myOrdersExport, mySellerAnalytics } from "../src/seller-analytics";
+import { inviteWorker, respondToInvitation } from "../src/team";
 import {
   CLEAN,
   checkout,
@@ -9,6 +12,7 @@ import {
   reconcile,
   type Seller,
   standard,
+  user,
 } from "./checkout-fixtures";
 import { become, createTestDatabase, inRolledBackTx, plant, type TestDatabase, uuidv7 } from "./helpers";
 import { asFixture, type Creator, creator, ensureCategories, publishListing } from "./listing-fixtures";
@@ -54,6 +58,7 @@ describe("seventh security review: no application role reads another person's us
   let a: Creator;
   let b: Creator;
   let listingA = "";
+  const workers: string[] = [];
 
   beforeAll(async () => {
     db = await createTestDatabase({ poolSize: 20 });
@@ -86,6 +91,19 @@ describe("seventh security review: no application role reads another person's us
       title: "B",
       body: null,
     });
+    // the shop team (0121): each seller has a worker; the team tables hold four people's ids
+    for (const owner of [a, b]) {
+      const w = await user(pool);
+      const handle = `team-${w.userId.slice(-8)}`;
+      await updateProfile(pool, { authSessionId: w.authSessionId, handle });
+      const inv = await inviteWorker(pool, { authSessionId: owner.u.authSessionId, handle });
+      await respondToInvitation(pool, {
+        authSessionId: w.authSessionId,
+        inviteId: inv.memberId,
+        accept: true,
+      });
+      workers.push(w.userId);
+    }
     // rows the purchase journey does not create, planted for both users (who can SEE them is the question)
     await plant(pool, async (x) => {
       const experiment = uuidv7();
@@ -238,5 +256,41 @@ describe("seventh security review: no application role reads another person's us
       });
       expect(n, role).toBeGreaterThanOrEqual(1);
     }
+  });
+  it("US-45 (seller analytics and exports, 0120): the owner's reads carry no user id of either seller or buyer", async () => {
+    await plant(pool, (x) =>
+      x.query("UPDATE core.order_group SET created_at = created_at - interval '1 day'"),
+    );
+    for (const [me, them] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const input = { authSessionId: me.u.authSessionId, days: 30 };
+      const text = JSON.stringify(
+        [
+          await mySellerAnalytics(pool, input),
+          await myEarningsExport(pool, input),
+          await myOrdersExport(pool, input),
+        ],
+        (_k, v) => (typeof v === "bigint" ? v.toString() : v),
+      );
+      expect(text).toContain("SO-"); // the fixture's orders are in the export (the scan is not vacuous)
+      expect(text).not.toContain(me.u.userId);
+      expect(text).not.toContain(them.u.userId);
+    }
+  });
+  it("US-45 (shop team, 0121): the team tables hold the owners' and workers' ids and no application role can read any of their columns", async () => {
+    const { rows } = await pool.query<{ n: string }>(
+      `SELECT count(DISTINCT u) AS n FROM (SELECT user_id AS u FROM core.team_member
+                                           UNION SELECT invited_by FROM core.team_member
+                                           UNION SELECT actor_id FROM core.team_audit) x
+        WHERE u = ANY ($1::uuid[])`,
+      [[a.u.userId, b.u.userId, ...workers]],
+    );
+    expect(Number(rows[0]?.n)).toBe(4);
+    const columns = await userIdColumns();
+    expect(
+      columns.filter((c) => /^core\.(team_member|draft_assignment|price_proposal|team_audit)/.test(c.rel)),
+    ).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { myStatement } from "../src/account";
+import { createDraft, setZapHub } from "../src/listing";
 import {
   myBrandProgress,
   myCoupons,
@@ -9,7 +10,10 @@ import {
   mySellerOrder,
   mySellerOrders,
 } from "../src/merchant";
+import { updateProfile } from "../src/profile";
 import { productReviews, reviewSummaries, saveReview } from "../src/review";
+import { myEarningsExport, myOrdersExport, mySellerAnalytics } from "../src/seller-analytics";
+import { assignDraft, inviteWorker, myTeam, respondToInvitation, workerDrafts } from "../src/team";
 import {
   aMinuteLater,
   CLEAN,
@@ -29,7 +33,14 @@ import {
   type TestDatabase,
   type TestUser,
 } from "./helpers";
-import { asFixture, type Creator, creator, ensureCategories, publishListing } from "./listing-fixtures";
+import {
+  asFixture,
+  type Creator,
+  creator,
+  draftInput,
+  ensureCategories,
+  publishListing,
+} from "./listing-fixtures";
 import { published } from "./selling-fixtures";
 
 const ROLES = [
@@ -529,6 +540,88 @@ describe("eighth security review: no application role reads an order's time-orde
       expect(after.gross).toBeGreaterThan(before.gross);
       expect(after).toMatchObject({ available: 3, issued: 1, used: before.used - 1 });
       expect((await mySellerOrder(pool, { ...as, orderRef: ref ?? "" })).orderRef).toBe(ref);
+    }
+    expect(settled).toBe(true);
+  });
+
+  it("US-45 (seller analytics and exports, 0120): the seller's new reads hold no order-side id, no sub-day time and no buyer, and do not tick at a sale", async () => {
+    const as = { authSessionId: s.u.authSessionId };
+    const p = asFixture(await publishListing(pool, s, { quantity: 4 }));
+    // a coupon exists (and has one redemption already, a day old) before the reads are taken
+    const coupon = await merchantCoupon(
+      pool,
+      { owner: s.u, companyId: s.companyId, warehouseId: s.warehouseId },
+      { percent: 10, publicCode: `GEN${Date.now().toString(36).toUpperCase()}` },
+    );
+    const pastBuyer = await user(pool);
+    await payFor(
+      pool,
+      pastBuyer,
+      await checkout(pool, pastBuyer, [p], { [s.companyId]: "STANDARD" }, coupon.code),
+    );
+    const reads = async () =>
+      JSON.stringify(
+        [
+          await mySellerAnalytics(pool, { ...as, days: 30 }),
+          await myEarningsExport(pool, { ...as, days: 30 }),
+          await myOrdersExport(pool, { ...as, days: 30 }),
+        ],
+        (_k, v) => (typeof v === "bigint" ? v.toString() : v),
+      );
+    await plant(pool, (c) =>
+      c.query("UPDATE core.order_group SET created_at = created_at - interval '1 day'"),
+    );
+    const before = await reads();
+    // the generated scan: every string in the answers
+    const strings = [...before.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? "");
+    expect(strings.length).toBeGreaterThan(20);
+    for (const str of strings) {
+      expect(orderSide.has(str.toLowerCase()), `order-side id in ${str}`).toBe(false);
+      expect(str, "a time finer than a day").not.toMatch(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/);
+    }
+    expect(before).not.toContain(buyer.userId);
+    // a purchase now (today) changes none of it: the period ends at the last local midnight
+    // (a purchase WITH the coupon too: neither a coupon's discount nor its counts tick, B1 of the review)
+    const b = await user(pool);
+    await payFor(pool, b, await checkout(pool, b, [p], { [s.companyId]: "STANDARD" }, coupon.code));
+    expect(await reads()).toBe(before);
+    expect(await reconcile(pool)).toEqual(CLEAN);
+  });
+
+  it("US-45 (shop team, 0121): a worker's view of whether a draft's stock plan supports Zap does not tick at a sale (it reads stock as the owner does, delayed by the minute)", async () => {
+    const as = { authSessionId: s.u.authSessionId };
+    const w = await user(pool);
+    const handle = `zap-${w.userId.slice(-8)}`;
+    await updateProfile(pool, { authSessionId: w.authSessionId, handle });
+    const inv = await inviteWorker(pool, { ...as, handle });
+    await respondToInvitation(pool, { authSessionId: w.authSessionId, inviteId: inv.memberId, accept: true });
+    await setZapHub(pool, { ...as, warehouseId: s.warehouseId, enabled: true });
+    const p = asFixture(await publishListing(pool, s, { quantity: 6 }));
+    await aMinuteLater(pool);
+    // a draft whose plan is exactly one unit more than the hub's room, as the owner sees it: not supported
+    const free = (await myInventory(pool, as)).warehouses.find((x) => x.id === s.warehouseId)?.free ?? 0;
+    const draftId = (await createDraft(pool, { ...as, draft: draftInput({ quantity: 1 }) })).productId;
+    await plant(pool, (c) =>
+      c.query("UPDATE core.product SET planned_quantity = $2 WHERE id = $1", [draftId, free + 1]),
+    );
+    const memberId = (await myTeam(pool, as)).members.find((m) => m.handle === handle)?.memberId ?? "";
+    await assignDraft(pool, { ...as, productId: draftId, memberId });
+    const view = async () =>
+      JSON.stringify((await workerDrafts(pool, { authSessionId: w.authSessionId })).drafts[0]?.zap);
+    let settled = false;
+    for (let attempt = 0; attempt < 3 && !settled; attempt++) {
+      const minute = async () =>
+        (await pool.query<{ m: string }>("SELECT date_trunc('minute', clock_timestamp())::text AS m")).rows[0]
+          ?.m;
+      const b = await user(pool);
+      const start = await minute();
+      const before = await view();
+      await payFor(pool, b, await checkout(pool, b, [p], { [s.companyId]: "STANDARD" }));
+      const during = await view();
+      if ((await minute()) !== start) continue;
+      expect(before).toContain("NO_ROOM_IN_HUB");
+      expect(during).toBe(before);
+      settled = true;
     }
     expect(settled).toBe(true);
   });

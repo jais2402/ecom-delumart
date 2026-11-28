@@ -115,7 +115,10 @@ export class Browser {
       status: response.status,
       headers: response.headers,
       text,
-      json: (text ? JSON.parse(text) : {}) as JsonView,
+      // only a CSV export is not JSON: any other body that is not valid JSON must still fail the test
+      json: (text && !/^text\/csv/.test(response.headers.get("content-type") ?? "")
+        ? JSON.parse(text)
+        : {}) as JsonView,
     };
   }
 

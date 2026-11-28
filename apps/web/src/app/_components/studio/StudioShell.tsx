@@ -4,6 +4,7 @@ import {
   ArrowLeftIcon,
   Badge,
   BoxesIcon,
+  CoinsIcon,
   DashboardIcon,
   LifeBuoyIcon,
   PackageIcon,
@@ -16,6 +17,7 @@ import {
   TicketIcon,
   TrendingUpIcon,
   TruckIcon,
+  UsersIcon,
 } from "@delulu/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
@@ -28,10 +30,12 @@ const SECTIONS = [
   "overview",
   "orders",
   "earnings",
+  "analytics",
   "inventory",
   "pricing",
   "shipping",
   "coupons",
+  "team",
   "appeals",
 ] as const;
 
@@ -45,7 +49,7 @@ export function currentHref(pathname: string): string {
 /** The Account group. Team goes here: another change adds `{ label: "Team", href: "/studio/team" }`. */
 const ACCOUNT_ITEMS: PortalNavGroup["items"] = [
   { label: "Appeals", href: "/studio/appeals", icon: LifeBuoyIcon },
-  // TEAM SLOT (empty on purpose): do not add a placeholder link before the Team pages exist.
+  { label: "Team", href: "/studio/team", icon: UsersIcon },
 ];
 
 const NAV_GROUPS: readonly PortalNavGroup[] = [
@@ -63,7 +67,8 @@ const NAV_GROUPS: readonly PortalNavGroup[] = [
     label: "Sales",
     items: [
       { label: "Orders", href: "/studio/orders", icon: ReceiptIcon },
-      { label: "Earnings", href: "/studio/earnings", icon: TrendingUpIcon },
+      { label: "Earnings", href: "/studio/earnings", icon: CoinsIcon },
+      { label: "Analytics", href: "/studio/analytics", icon: TrendingUpIcon },
     ],
   },
   { label: "Marketing", items: [{ label: "Coupons", href: "/studio/coupons", icon: TicketIcon }] },
