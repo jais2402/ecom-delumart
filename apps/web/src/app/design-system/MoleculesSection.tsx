@@ -131,7 +131,14 @@ export function MoleculesSection() {
       <Specimen title="Panel and MediaRow">
         <Panel id="demo-panel" title="Listings needing attention" className="w-full">
           <ul>
-            <MediaRow title={<a href="#demo-panel">Moon crater snow globe</a>} meta={<span>Draft</span>} />
+            <MediaRow
+              title={
+                <a href="#demo-panel" className="inline-flex min-h-touch items-center">
+                  Moon crater snow globe
+                </a>
+              }
+              meta={<span>Draft</span>}
+            />
           </ul>
         </Panel>
       </Specimen>

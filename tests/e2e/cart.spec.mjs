@@ -384,12 +384,12 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
   });
 
-  await step("profile: save a handle and a privacy switch, then reject a reserved handle", async () => {
+  await step("profile: save a handle and the research switch, then reject a reserved handle", async () => {
     await page.goto("/account/profile");
     await page.getByRole("textbox", { name: "Handle", exact: true }).waitFor();
     const handle = `cart-${run}`.slice(0, 24).toLowerCase();
     await page.getByRole("textbox", { name: "Handle", exact: true }).fill(handle);
-    await page.getByRole("switch", { name: "Show my collector level" }).click();
+    await page.getByRole("switch", { name: "Opt out of research about how people play" }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Your profile is up to date.").waitFor();
     await page.reload();

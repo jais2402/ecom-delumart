@@ -257,11 +257,6 @@ export function HelpArticle() {
             delete any of them; deleting one removes it from past orders too.
           </li>
           <li>
-            <strong>Your choices.</strong> On your <a href="/account/profile">Profile</a> you decide whether
-            your collection is on a public shelf, whether your collector level shows and whether sellers see
-            your handle on orders.
-          </li>
-          <li>
             <strong>Research.</strong> Play is analysed in de-identified form for research and product
             experiments. If you do not want your play included, switch on &quot;Opt out of research about how
             people play&quot; on your <a href="/account/profile">Profile</a>. Playing is unaffected.

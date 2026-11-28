@@ -17,7 +17,7 @@ interface Profile {
 const HANDLE_RULE = /^[a-z0-9-]{3,24}$/;
 const RULES = "3 to 24 characters: lowercase letters, digits and hyphens.";
 
-const SWITCHES: { key: keyof Profile["privacy"]; label: string; hint: string }[] = [
+label: string; hint: string }[] = [
   {
     key: "publicShelf",
     label: "Show my collection on a public shelf",
@@ -153,33 +153,6 @@ export function ProfilePanel() {
                 />
               )}
             </FormField>
-          </section>
-
-          <section aria-labelledby="privacy" className="flex flex-col gap-3">
-            <Heading level={2} size="md" id="privacy">
-              Privacy
-            </Heading>
-            {SWITCHES.map((item) => (
-              <div key={item.key} className="flex items-center justify-between gap-3">
-                <span className="min-w-0">
-                  <span id={`switch-${item.key}`} className="block text-fg">
-                    {item.label}
-                  </span>
-                  <span id={`switch-${item.key}-hint`} className="block text-sm text-fg-muted">
-                    {item.hint}
-                  </span>
-                </span>
-                <Switch
-                  aria-labelledby={`switch-${item.key}`}
-                  aria-describedby={`switch-${item.key}-hint`}
-                  checked={privacy[item.key]}
-                  onCheckedChange={(on) => {
-                    setPrivacy({ ...privacy, [item.key]: on });
-                    setSuccess(false);
-                  }}
-                />
-              </div>
-            ))}
           </section>
 
           <section aria-labelledby="research" className="flex flex-col gap-3">

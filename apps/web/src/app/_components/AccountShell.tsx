@@ -20,8 +20,6 @@ const ITEMS = [
   { label: "Addresses", href: "/account/addresses" },
   { label: "Collection", href: "/account/collection" },
   { label: "Saved", href: "/account/saved" },
-  { label: "Reports", href: "/account/reports" },
-  { label: "Blocked shops", href: "/account/blocks" },
   { label: "Profile", href: "/account/profile" },
 ] as const;
 
