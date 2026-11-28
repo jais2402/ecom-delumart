@@ -40,6 +40,7 @@ export function createApiGateway(): OnboardingGateway {
         {
           method: "POST",
           body: challenge ? { phone: e164, challenge } : { phone: e164 },
+          retry: !challenge,
         },
       );
       if (result.sent === false) {
