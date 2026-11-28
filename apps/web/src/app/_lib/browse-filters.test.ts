@@ -47,7 +47,7 @@ describe("parseBrowseFilters and browseFiltersToQuery", () => {
   });
   it("does not trust the address: unknown sorts and prices that are not steps read as unset", () => {
     const filters = parseBrowseFilters(
-      new URLSearchParams("sort=hack&min=12345&max=99999999999999999999&zap=yes&shop=" + "x".repeat(500)),
+      new URLSearchParams(`sort=hack&min=12345&max=99999999999999999999&zap=yes&shop=${"x".repeat(500)}`),
     );
     expect(filters).toEqual(NO_FILTERS);
   });
