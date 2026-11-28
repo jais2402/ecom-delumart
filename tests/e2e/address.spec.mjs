@@ -226,12 +226,8 @@ async function fillAddress(page, a, label) {
 }
 
 async function toReview(page) {
-  const cont = page.getByRole("button", { name: "Continue to payment" });
-  await cont.click();
-  await page.getByRole("heading", { level: 2, name: "Payment method" }).waitFor();
+  await page.getByRole("heading", { level: 2, name: "Payment", exact: true }).waitFor();
   await page.getByRole("radio", { name: /Bank balance/ }).check();
-  await page.getByRole("button", { name: "Review your order" }).click();
-  await page.getByRole("heading", { level: 2, name: "Review your order" }).waitFor();
 }
 
 // ---------------------------------------------------------------- run

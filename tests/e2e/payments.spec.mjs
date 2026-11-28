@@ -89,16 +89,15 @@ let startBalance;
 let ownId;
 let alias;
 
-/** Product page -> Buy now -> Standard -> the payment step. */
+/** Product page -> Buy now -> Standard -> the payment section of the one-page checkout. */
 async function toPaymentStep(product) {
   await page.goto(`/p/${product.id}`);
   await page.getByRole("heading", { level: 1, name: product.name }).waitFor();
   await page.getByRole("button", { name: "Buy now" }).click();
   await page.waitForURL(/\/checkout\//);
-  await page.getByRole("heading", { level: 2, name: "Delivery speed" }).waitFor();
+  await page.getByRole("heading", { level: 2, name: "Delivery", exact: true }).waitFor();
   await page.getByRole("radio", { name: /Standard/ }).check();
-  await page.getByRole("button", { name: "Continue to payment" }).click();
-  await page.getByRole("heading", { level: 2, name: "Payment method" }).waitFor();
+  await page.getByRole("heading", { level: 2, name: "Payment", exact: true }).waitFor();
 }
 
 async function balance() {
@@ -164,21 +163,23 @@ try {
     assert.equal(await field.inputValue(), ownId, "the player's own ID is pre-filled");
     for (const bad of ["someone@okaxis", "9876543210@ybl", "4111 1111 1111 1111"]) {
       await field.fill(bad);
-      await page.getByRole("button", { name: "Review your order" }).click();
+      await page.getByRole("button", { name: "Pay now" }).click();
       await page
         .getByText(/real payment data|ends in @delulu/)
         .first()
         .waitFor();
+      // the page refuses to pay and puts focus on the field that needs attention
+      await page.waitForFunction(
+        () => document.activeElement?.id && document.activeElement.tagName === "INPUT",
+      );
       assert.equal(
-        await page.getByRole("heading", { level: 2, name: "Review your order" }).count(),
+        await page.getByRole("heading", { level: 2, name: "Delulu Bank approval request" }).count(),
         0,
-        `${bad} moved on to review`,
+        `${bad} started a payment`,
       );
     }
     await field.fill(ownId);
-    await page.getByRole("button", { name: "Review your order" }).click();
-    await page.getByRole("heading", { level: 2, name: "Review your order" }).waitFor();
-    await page.getByText("Fictional money", { exact: false }).first().waitFor();
+    await page.getByText("In-game payment · fictional money").first().waitFor();
   });
 
   await step("DeluluPay ID: the request arrives in the bank inbox; Approve pays", async () => {
@@ -201,8 +202,6 @@ try {
       afterFirst = await balance();
       await toPaymentStep(products[1]);
       await page.getByRole("radio", { name: /Net banking/ }).check();
-      await page.getByRole("button", { name: "Review your order" }).click();
-      await page.getByRole("heading", { level: 2, name: "Review your order" }).waitFor();
       await page.getByRole("button", { name: "Pay now" }).click();
       await page.getByRole("form", { name: "Delulu Bank SecureCheck" }).waitFor();
       await page.getByText(alias).first().waitFor();
@@ -242,7 +241,6 @@ try {
     await toPaymentStep(products[2]);
     await page.getByRole("radio", { name: /Net banking/ }).check();
     await page.getByLabel("Test scenario (staff and staging only)").selectOption("CODE_EXPIRED");
-    await page.getByRole("button", { name: "Review your order" }).click();
     await page.getByRole("button", { name: "Pay now" }).click();
     await page.getByRole("form", { name: "Delulu Bank SecureCheck" }).waitFor();
     await page.getByRole("button", { name: "Send me a code" }).click();
@@ -260,7 +258,6 @@ try {
   await step("three wrong codes lock the attempt: no debit, and the reason says so", async () => {
     await toPaymentStep(products[3]);
     await page.getByRole("radio", { name: /Net banking/ }).check();
-    await page.getByRole("button", { name: "Review your order" }).click();
     await page.getByRole("button", { name: "Pay now" }).click();
     await page.getByRole("form", { name: "Delulu Bank SecureCheck" }).waitFor();
     await page.getByRole("button", { name: "Send me a code" }).click();

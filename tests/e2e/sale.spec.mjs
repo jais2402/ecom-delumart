@@ -167,18 +167,8 @@ async function openShop(page, products) {
 
 async function payFromBalance(page) {
   await page.waitForURL(/\/checkout\//);
-  const cont = page.getByRole("button", { name: "Continue to payment" });
-  if (
-    await cont.waitFor({ timeout: 4_000 }).then(
-      () => true,
-      () => false,
-    )
-  )
-    await cont.click();
-  await page.getByRole("heading", { level: 2, name: "Payment method" }).waitFor();
+  await page.getByRole("heading", { level: 2, name: "Payment", exact: true }).waitFor();
   await page.getByRole("radio", { name: /Bank balance/ }).check();
-  await page.getByRole("button", { name: "Review your order" }).click();
-  await page.getByRole("heading", { level: 2, name: "Review your order" }).waitFor();
   await page.getByRole("button", { name: "Pay now" }).click();
   await page.waitForURL(/\/orders\//, { timeout: 30_000 });
   await page.getByRole("heading", { level: 1, name: "Order placed" }).waitFor();

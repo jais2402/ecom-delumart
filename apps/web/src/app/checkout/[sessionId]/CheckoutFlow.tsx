@@ -1,29 +1,35 @@
 "use client";
 
-import { looksLikeRealPaymentData, PAYMENT_SCENARIOS, parseDeluluPayId } from "@delulu/core";
+import { formatInrExact, looksLikeRealPaymentData, PAYMENT_SCENARIOS, parseDeluluPayId } from "@delulu/core";
 import {
   Alert,
+  AtSignIcon,
   BankChallenge,
+  BankIcon,
   Button,
+  CardIcon,
   CheckoutLayout,
-  CheckoutSteps,
-  DeliveryOption,
+  CheckoutSection,
+  CheckoutSummary,
+  CouponRow,
+  DeliverySpeedCard,
   DestinationChoice,
   EmptyState,
   FictionLabel,
   FormField,
   Heading,
   Input,
-  OrderGroupReview,
+  MapPinIcon,
   type OrderItem,
-  OrderItemsList,
-  OrderSummary,
-  PaymentMethodOption,
+  PaymentMethodCard,
   Price,
   Select,
   SiteFooter,
   Spinner,
   Text,
+  TruckIcon,
+  UserIcon,
+  WalletIcon,
 } from "@delulu/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -41,6 +47,7 @@ import {
   type ReceiptResponse,
   type Speed,
 } from "../../_lib/api";
+import { couponText } from "../../_lib/cart-pricing";
 import { markCartChanged, refreshCart } from "../../_lib/cart-store";
 import {
   type CheckoutContext,
@@ -54,12 +61,12 @@ import { formatWhen } from "../../_lib/orders";
 import { methodLabel, type PaymentMethodsResponse, unavailableText } from "../../_lib/payments";
 import { photoSrcOf } from "../../_lib/product-photos";
 import { refreshSession } from "../../_lib/session-store";
+import { SPEED_COPY } from "../../_lib/speeds";
 import { requestQuote } from "../../_lib/start-checkout";
 import { useApiGet } from "../../_lib/use-api";
 import { useProducts } from "../../_lib/use-products";
 import { useRequireAccount } from "../../_lib/use-require-account";
 
-type Step = "speed" | "payment" | "review";
 type Method = "CARD" | "DELULUPAY_ID" | "NET_BANKING" | "BALANCE";
 type Phase = "idle" | "challenge" | "bank" | "processing";
 
@@ -71,12 +78,12 @@ interface Notice {
   action?: { label: string; run: () => void };
 }
 
-const STEP_INDEX: Record<Step, number> = { speed: 1, payment: 2, review: 3 };
-const SPEED_COPY: Record<Speed, { name: string; arrival: string }> = {
-  STANDARD: { name: "Standard", arrival: "Arrives in about 24 hours" },
-  EXPRESS: { name: "Express", arrival: "Arrives in about 2 hours" },
-  ZAP: { name: "Zap", arrival: "Arrives in about 10 minutes" },
-};
+const METHOD_ICON = {
+  CARD: CardIcon,
+  DELULUPAY_ID: AtSignIcon,
+  NET_BANKING: BankIcon,
+  BALANCE: WalletIcon,
+} as const;
 const ALTERNATIVES: readonly Speed[] = ["EXPRESS", "ZAP"];
 
 function sellerOf(quote: QuoteResponse, sellerId: string) {
@@ -88,7 +95,6 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
   const { session, ok } = useRequireAccount();
   const [ctx, setCtx] = useState<CheckoutContext | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [step, setStep] = useState<Step>("speed");
   const [method, setMethod] = useState<Method>("CARD");
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState("");
@@ -102,8 +108,12 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
   const attemptId = useRef<string | null>(null);
   const payKey = useRef<string | null>(null);
   const working = useRef(false);
-  const stepHeading = useRef<HTMLHeadingElement>(null);
-  const firstStep = useRef(true);
+  // where validation and errors send the player's attention
+  const paymentHeading = useRef<HTMLHeadingElement>(null);
+  const idInput = useRef<HTMLInputElement>(null);
+  const noticeBox = useRef<HTMLDivElement>(null);
+  const [couponError, setCouponError] = useState<string | undefined>();
+  const [couponBusy, setCouponBusy] = useState(false);
   const addresses = useApiGet<AddressesResponse>(ok ? "/api/v1/addresses" : null);
   // the photo and art of a single product; a cart checkout carries its items' pictures in the context
   const { products } = useProducts(ctx && !ctx.cart && ctx.productId ? [ctx.productId] : []);
@@ -132,7 +142,13 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
       for (const speed of ALTERNATIVES) {
         if (latest.quotes[speed]) continue;
         try {
-          const quote = await requestQuote(latest.productId, latest.sellerId, speed, newIdempotencyKey());
+          const quote = await requestQuote(
+            latest.productId,
+            latest.sellerId,
+            speed,
+            newIdempotencyKey(),
+            latest.couponCode,
+          );
           latest = { ...latest, quotes: { ...latest.quotes, [speed]: quote } };
           update(latest);
         } catch {
@@ -142,14 +158,12 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
     })();
   }, [ok, ctx, update]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focus moves when the step changes
+  // a new message (an error, a changed price) is brought into view; focus moving to it announces it
   useEffect(() => {
-    if (firstStep.current) {
-      firstStep.current = false;
-      return;
-    }
-    stepHeading.current?.focus();
-  }, [step]);
+    if (!notice) return;
+    noticeBox.current?.scrollIntoView?.({ block: "center" });
+    noticeBox.current?.focus({ preventScroll: true });
+  }, [notice]);
 
   if (!ok || !loaded) {
     return (
@@ -180,8 +194,6 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
   const cartInfo = ctx.cart;
   const seller = sellerOf(quote, ctx.sellerId);
   if (!seller) return null;
-  // a cart checkout chose its speeds on the cart page, so it starts at the payment step
-  const view: Step = cartInfo && step === "speed" ? "payment" : step;
   const total = parsePaise(quote.totalPaise);
   const balance = session.balancePaise;
   const balanceAfter = balance === null ? null : balance - total;
@@ -219,10 +231,6 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
   // the fictional spot is pre-selected (decisions.md #4); a chosen address that is gone falls back to it
   const destination =
     ctx.destination && saved.some((a) => a.id === ctx.destination) ? ctx.destination : FICTIONAL_SPOT;
-  const destinationText =
-    destination === FICTIONAL_SPOT
-      ? "Fictional delivery spot"
-      : (saved.find((a) => a.id === destination)?.labelName ?? "Saved address");
 
   function begin(message: string) {
     setNotice(null);
@@ -236,12 +244,17 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
     setPhase("processing");
     begin("Getting a new price…");
     try {
-      const fresh = await requestQuote(ctx.productId, ctx.sellerId, speed, newIdempotencyKey());
+      const fresh = await requestQuote(
+        ctx.productId,
+        ctx.sellerId,
+        speed,
+        newIdempotencyKey(),
+        ctx.couponCode,
+      );
       attemptId.current = null;
       payKey.current = null;
       alternativesAsked.current = false;
       update({ ...ctx, quotes: { [speed]: fresh }, speed });
-      setStep("review");
       setPhase("idle");
       setStatus("");
       setNotice({ tone: "info", title: "Price updated", text: message });
@@ -530,6 +543,71 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
     if (ctx) update({ ...ctx, speed });
   }
 
+  /** A new quote for the same lines with a coupon code added (or taken off); the server prices it again. */
+  async function applyCoupon(code: string | null) {
+    if (!ctx || working.current || phase !== "idle") return;
+    working.current = true;
+    setCouponBusy(true);
+    setCouponError(undefined);
+    setNotice(null);
+    try {
+      const fresh = cartInfo
+        ? await api<QuoteResponse>("/api/v1/checkout-sessions", {
+            method: "POST",
+            idempotencyKey: newIdempotencyKey(),
+            body: {
+              source: "CART",
+              speedBySeller: Object.fromEntries(quote.sellers.map((s) => [s.sellerId, s.speed])),
+              ...(code ? { couponCode: code } : {}),
+            },
+          })
+        : await requestQuote(ctx.productId, ctx.sellerId, ctx.speed, newIdempotencyKey(), code);
+      attemptId.current = null;
+      payKey.current = null;
+      alternativesAsked.current = false;
+      update(
+        cartInfo
+          ? { ...ctx, cart: { ...cartInfo, couponCode: code }, quotes: { [ctx.speed]: fresh } }
+          : { ...ctx, couponCode: code, quotes: { [ctx.speed]: fresh } },
+      );
+      setStatus(code ? "Coupon applied. Your total was updated." : "Coupon removed. Your total was updated.");
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        (err.code === "COUPON_INVALID" || err.code === "COUPON_NOT_APPLICABLE")
+      ) {
+        setCouponError(couponText(err.code));
+      } else {
+        handle(err);
+      }
+    } finally {
+      working.current = false;
+      setCouponBusy(false);
+    }
+  }
+
+  /** Sends the player's attention to a section: scrolls it into view and focuses its heading. */
+  function attend(heading: React.RefObject<HTMLElement | null>) {
+    heading.current?.scrollIntoView?.({ block: "center" });
+    heading.current?.focus({ preventScroll: true });
+  }
+
+  /** The one thing a page of sections must check before paying: the first section that needs attention gets focus. */
+  function payNow() {
+    setNotice(null);
+    if (effectiveMethod === "DELULUPAY_ID") {
+      const problem = idProblem(idText);
+      if (problem) {
+        setIdError(problem);
+        idInput.current?.scrollIntoView?.({ block: "center" });
+        if (idInput.current) idInput.current.focus({ preventScroll: true });
+        else attend(paymentHeading);
+        return;
+      }
+    }
+    void startPayment();
+  }
+
   const sum = (pick: (s: QuoteResponse["sellers"][number]) => string) =>
     quote.sellers.reduce((n, s) => n + parsePaise(pick(s)), 0n);
   const single = products.get(ctx.productId);
@@ -558,57 +636,154 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
           name: ctx.productName,
           hue: single?.templateId ?? 0,
           imageSrc: single ? photoSrcOf(single) : undefined,
-          note: `Sold by ${ctx.sellerName ?? "DeluluMart Originals"} · ${SPEED_COPY[ctx.speed].name} delivery`,
+          note: `Sold by ${ctx.sellerName ?? "DeluluMart Originals"}`,
         },
       ];
+  const appliedCoupon = cartInfo ? cartInfo.couponCode : (ctx.couponCode ?? null);
+  const idle = phase === "idle";
+  const payer = session.handle ?? "Your account";
+
+  /** The method's own step, drawn inline under its card: the PIN panel, the bank step, or the ID field. */
+  function methodPanel(m: Method): React.ReactNode {
+    if (effectiveMethod !== m) return null;
+    if (phase === "challenge" && m === "CARD") {
+      return (
+        <BankChallenge
+          amountPaise={total}
+          cardAlias={cardAlias}
+          headingLevel={3}
+          {...(pinError ? { error: pinError } : {})}
+          onPay={(pin) => void submitPin(pin)}
+          onCancel={() => {
+            const cancelled = attemptId.current;
+            attemptId.current = null;
+            if (cancelled) {
+              void api(`/api/v1/attempts/${cancelled}/cancel`, { method: "POST" }).catch(() => undefined);
+            }
+            setPhase("idle");
+            setStatus("");
+            setNotice(null);
+          }}
+        />
+      );
+    }
+    if (phase === "bank" && attemptId.current && (m === "NET_BANKING" || m === "DELULUPAY_ID")) {
+      return (
+        <DeluluPayStep
+          sessionId={quote.id}
+          attemptId={attemptId.current}
+          method={m}
+          totalPaise={total}
+          accountAlias={accountAlias}
+          onAuthenticated={() => void pay()}
+          onEnded={(err) => {
+            attemptId.current = null;
+            payKey.current = null;
+            handle(err);
+          }}
+          onCancelled={() => {
+            attemptId.current = null;
+            setPhase("idle");
+            setStatus("");
+            setNotice({
+              tone: "info",
+              title: "Payment cancelled",
+              text: "You cancelled this payment. No fictional money moved.",
+            });
+          }}
+        />
+      );
+    }
+    if (m === "DELULUPAY_ID" && phase === "idle") {
+      return (
+        <FormField
+          label="DeluluPay ID"
+          hint="Your game ID ends in @delulu. Never a real UPI ID."
+          {...(idError ? { error: idError } : {})}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              ref={idInput}
+              value={idText}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={80}
+              invalid={Boolean(idError)}
+              onChange={(event) => {
+                setTypedId(event.target.value);
+                setIdError(undefined);
+              }}
+            />
+          )}
+        </FormField>
+      );
+    }
+    return null;
+  }
+
   const summary = (
-    <div className="flex flex-col gap-4">
-      <OrderItemsList
-        title={cartInfo ? "Your items" : "Your item"}
-        items={items}
-        footer={
-          cartInfo ? (
-            <a className="inline-flex min-h-touch items-center text-action underline" href="/cart">
-              Change your cart
-            </a>
-          ) : null
-        }
-      />
-      <OrderSummary
-        itemsTotalPaise={sum((s) => s.listPaise)}
-        discountPaise={sum((s) => s.sellerDiscountPaise) + sum((s) => s.platformDiscountPaise)}
-        deliveryFeePaise={sum((s) => s.deliveryFeePaise)}
-        totalPaise={total}
-      />
-    </div>
+    <CheckoutSummary
+      itemCount={items.length}
+      itemsTotalPaise={sum((s) => s.listPaise)}
+      discountPaise={sum((s) => s.sellerDiscountPaise) + sum((s) => s.platformDiscountPaise)}
+      deliveryFeePaise={sum((s) => s.deliveryFeePaise)}
+      totalPaise={total}
+      items={items}
+      changeHref={cartInfo ? "/cart" : `/p/${ctx.productId}`}
+      changeLabel={cartInfo ? "Change cart" : "View product"}
+      coupon={
+        <CouponRow
+          onApply={(code) => void applyCoupon(code)}
+          onRemove={() => void applyCoupon(null)}
+          loading={couponBusy}
+          {...(appliedCoupon ? { appliedCode: appliedCoupon } : {})}
+          {...(couponError ? { error: couponError } : {})}
+        />
+      }
+      cta={
+        <Button
+          type="button"
+          variant="ctaStrong"
+          size="lg"
+          className="w-full"
+          loading={phase === "processing"}
+          disabled={!idle}
+          onClick={payNow}
+        >
+          Pay now<span aria-hidden="true"> · {formatInrExact(total)}</span>
+        </Button>
+      }
+    />
   );
 
   return (
     <CheckoutLayout
       header={<SessionHeader />}
       footer={<SiteFooter />}
-      steps={
-        <div className="flex flex-col gap-3">
-          <Heading level={1} size="lg">
-            Checkout
-          </Heading>
-          <CheckoutSteps current={STEP_INDEX[view]} />
-        </div>
+      heading={
+        <Heading level={1} size="lg">
+          Checkout
+        </Heading>
       }
       summary={summary}
-      summaryHint={<Price amountPaise={total} display="exact" />}
     >
-      <div className="flex flex-col gap-4">
-        <p role="status" aria-live="polite" className="sr-only">
-          {status}
-        </p>
-        {phase === "processing" ? (
-          <div className="flex items-center gap-3 rounded-lg bg-surface p-4" aria-busy="true">
-            <Spinner />
-            <Text>{status || "Working…"}</Text>
-          </div>
-        ) : null}
-        {notice ? (
+      <p role="status" aria-live="polite" className="sr-only">
+        {status}
+      </p>
+      {phase === "processing" ? (
+        <div className="flex items-center gap-3 rounded-lg bg-surface p-4" aria-busy="true">
+          <Spinner />
+          <Text>{status || "Working…"}</Text>
+        </div>
+      ) : null}
+      {notice ? (
+        <div
+          ref={noticeBox}
+          tabIndex={-1}
+          className="rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+        >
           <Alert tone={notice.tone} title={notice.title}>
             <p>{notice.text}</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -627,75 +802,138 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
               ) : null}
             </div>
           </Alert>
-        ) : null}
+        </div>
+      ) : null}
 
-        {phase === "challenge" ? (
-          <BankChallenge
-            amountPaise={total}
-            cardAlias={cardAlias}
-            headingLevel={2}
-            {...(pinError ? { error: pinError } : {})}
-            onPay={(pin) => void submitPin(pin)}
-            onCancel={() => {
-              const cancelled = attemptId.current;
-              attemptId.current = null;
-              if (cancelled) {
-                void api(`/api/v1/attempts/${cancelled}/cancel`, { method: "POST" }).catch(() => undefined);
-              }
-              setPhase("idle");
-              setStatus("");
-              setNotice(null);
-            }}
-          />
+      <CheckoutSection title="Who's paying" icon={UserIcon}>
+        <dl className="flex flex-col gap-2 text-base">
+          <div className="flex justify-between gap-3">
+            <dt className="text-fg-muted">Player</dt>
+            <dd className="break-all text-right font-medium text-fg">{payer}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-fg-muted">Delulu Bank balance</dt>
+            <dd>{balance === null ? "Not available" : <Price amountPaise={balance} display="exact" />}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3 border-t border-border pt-2">
+            <dt className="text-fg-muted">Balance after</dt>
+            <dd>
+              {balanceAfter !== null ? (
+                balanceAfter >= 0n ? (
+                  <Price amountPaise={balanceAfter} display="exact" />
+                ) : (
+                  <span className="font-semibold text-danger">Not enough balance</span>
+                )
+              ) : (
+                "Not available"
+              )}
+            </dd>
+          </div>
+        </dl>
+        {balanceAfter !== null && balanceAfter < 0n ? (
+          <Alert tone="danger" title="This costs more than your balance">
+            {cartInfo ? "Remove something from your cart." : "Pick something cheaper."}{" "}
+            <a className="text-action underline" href={cartInfo ? "/cart" : `/c/${ctx.category}`}>
+              {cartInfo ? "Back to your cart" : "Browse cheaper items"}
+            </a>
+          </Alert>
         ) : null}
+      </CheckoutSection>
 
-        {phase === "bank" &&
-        attemptId.current &&
-        (effectiveMethod === "NET_BANKING" || effectiveMethod === "DELULUPAY_ID") ? (
-          <DeluluPayStep
-            sessionId={quote.id}
-            attemptId={attemptId.current}
-            method={effectiveMethod}
-            totalPaise={total}
-            accountAlias={accountAlias}
-            onAuthenticated={() => void pay()}
-            onEnded={(err) => {
-              attemptId.current = null;
-              payKey.current = null;
-              handle(err);
-            }}
-            onCancelled={() => {
-              attemptId.current = null;
-              setPhase("idle");
-              setStatus("");
-              setNotice({
-                tone: "info",
-                title: "Payment cancelled",
-                text: "You cancelled this payment. No fictional money moved.",
-              });
-            }}
-          />
-        ) : null}
-
-        {phase === "idle" && view === "speed" ? (
-          <form
-            className="flex flex-col gap-4 rounded-lg bg-surface p-4 md:p-6"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setNotice(null);
-              setStep("payment");
-            }}
+      <CheckoutSection
+        title="Delivery address"
+        icon={MapPinIcon}
+        actions={
+          <a
+            className="inline-flex min-h-touch items-center rounded-sm text-action underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            href="/account/addresses"
           >
-            <Heading level={2} size="md" tabIndex={-1} ref={stepHeading}>
-              Delivery speed
-            </Heading>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="sr-only">Delivery speed</legend>
+            Manage addresses
+          </a>
+        }
+      >
+        <DestinationChoice
+          name="destination"
+          legend="Deliver to"
+          value={destination}
+          disabled={!idle}
+          onChange={(value) => update({ ...ctx, destination: value })}
+          options={[
+            {
+              value: FICTIONAL_SPOT,
+              title: "Fictional delivery spot",
+              text: "A made-up place in the Delulu world. No real address needed.",
+              kind: "fictional",
+            },
+            ...saved.map((a) => ({
+              value: a.id,
+              title: a.labelName,
+              text: a.text,
+              kind: "real" as const,
+              isDefault: a.isDefault,
+            })),
+          ]}
+          footer={
+            <div className="flex flex-col gap-1">
+              {saved.length < (addresses.status === "ready" ? addresses.data.max : 5) ? (
+                <a
+                  className="inline-flex min-h-touch items-center text-action underline"
+                  href={addAddressHref(sessionId)}
+                >
+                  Add a new address
+                </a>
+              ) : null}
+              <Text size="sm" muted>
+                Nothing real ships: delivery is simulated. Sellers never see your address.
+              </Text>
+            </div>
+          }
+        />
+      </CheckoutSection>
+
+      <CheckoutSection title="Delivery" icon={TruckIcon}>
+        {cartInfo ? (
+          <div className="flex flex-col gap-4">
+            {quote.sellers.map((q) => {
+              const info = cartInfo.groups.find((g) => g.sellerKey === q.sellerId);
+              return (
+                <fieldset key={q.sellerId} className="flex min-w-0 flex-col gap-2 border-0 p-0">
+                  <legend className="mb-1 text-sm font-medium text-fg">
+                    Delivery speed · {info?.sellerName ?? "DeluluMart Originals"}
+                  </legend>
+                  {info ? (
+                    <Text size="sm" muted>
+                      {info.itemNames.join(", ")}
+                    </Text>
+                  ) : null}
+                  <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+                    <DeliverySpeedCard
+                      name={`speed-${q.sellerId}`}
+                      value={q.speed}
+                      checked
+                      readOnly
+                      onChange={() => undefined}
+                      speedName={SPEED_COPY[q.speed].name}
+                      arrival={SPEED_COPY[q.speed].arrival}
+                      feePaise={parsePaise(q.deliveryFeePaise)}
+                    />
+                  </div>
+                </fieldset>
+              );
+            })}
+            <a className="inline-flex min-h-touch items-center text-action underline" href="/cart">
+              Change delivery speed in your cart
+            </a>
+          </div>
+        ) : (
+          <fieldset className="flex min-w-0 flex-col gap-2 border-0 p-0" disabled={!idle}>
+            <legend className="mb-1 text-sm font-medium text-fg">Delivery speed</legend>
+            <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
               {offered.map((speed) => {
                 const q = ctx.quotes[speed];
                 const entry = q ? sellerOf(q, ctx.sellerId) : undefined;
                 return (
-                  <DeliveryOption
+                  <DeliverySpeedCard
                     key={speed}
                     name="speed"
                     value={speed}
@@ -707,243 +945,60 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
                   />
                 );
               })}
-            </fieldset>
+            </div>
             {unavailable.size > 0 ? (
               <Text size="sm" muted>
                 Express and Zap are only offered for some items.
               </Text>
             ) : null}
-            <Button type="submit" variant="cta" size="lg" className="self-stretch sm:self-start">
-              Continue to payment
-            </Button>
-          </form>
-        ) : null}
+          </fieldset>
+        )}
+      </CheckoutSection>
 
-        {phase === "idle" && view === "payment" ? (
-          <form
-            className="flex flex-col gap-4 rounded-lg bg-surface p-4 md:p-6"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setNotice(null);
-              if (effectiveMethod === "DELULUPAY_ID") {
-                const problem = idProblem(idText);
-                if (problem) {
-                  setIdError(problem);
-                  return;
-                }
-              }
-              setStep("review");
-            }}
+      <CheckoutSection title="Payment" icon={WalletIcon} headingRef={paymentHeading}>
+        <FictionLabel>In-game payment · fictional money</FictionLabel>
+        <fieldset className="flex min-w-0 flex-col gap-3 border-0 p-0">
+          <legend className="sr-only">Payment method</legend>
+          {orderedMethods.map((m) => (
+            <PaymentMethodCard
+              key={m}
+              name="method"
+              value={m}
+              icon={METHOD_ICON[m]}
+              checked={effectiveMethod === m}
+              disabled={!idle}
+              onChange={() => setMethod(m)}
+              methodName={methodLabel(m)}
+              description={methodDescription(m, card?.lastFour)}
+              {...(methodReason(m) ? { disabledReason: methodReason(m) } : {})}
+            >
+              {methodPanel(m)}
+            </PaymentMethodCard>
+          ))}
+        </fieldset>
+        {offers.status === "ready" && offers.data.scenariosAllowed ? (
+          <FormField
+            label="Test scenario (staff and staging only)"
+            hint="Forces an outcome for testing. Never offered to players in production."
           >
-            <Heading level={2} size="md" tabIndex={-1} ref={stepHeading}>
-              Payment method
-            </Heading>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="sr-only">Payment method</legend>
-              {orderedMethods.map((m) => (
-                <PaymentMethodOption
-                  key={m}
-                  name="method"
-                  value={m}
-                  checked={effectiveMethod === m}
-                  onChange={() => setMethod(m)}
-                  methodName={methodLabel(m)}
-                  description={methodDescription(m, card?.lastFour)}
-                  {...(methodReason(m) ? { disabledReason: methodReason(m) } : {})}
-                />
-              ))}
-              {offers.status === "ready" && offers.data.scenariosAllowed ? (
-                <FormField
-                  label="Test scenario (staff and staging only)"
-                  hint="Forces an outcome for testing. Never offered to players in production."
-                >
-                  {(control) => (
-                    <Select
-                      {...control}
-                      value={scenario}
-                      onChange={(event) => setScenario(event.target.value)}
-                    >
-                      <option value="">None: pay normally</option>
-                      {PAYMENT_SCENARIOS.map((name) => (
-                        <option key={name} value={name}>
-                          {name.toLowerCase().replaceAll("_", " ")}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </FormField>
-              ) : null}
-              {effectiveMethod === "DELULUPAY_ID" ? (
-                <FormField
-                  label="DeluluPay ID"
-                  hint="Your game ID ends in @delulu. Never a real UPI ID."
-                  {...(idError ? { error: idError } : {})}
-                >
-                  {(control) => (
-                    <Input
-                      {...control}
-                      value={idText}
-                      autoComplete="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      maxLength={80}
-                      invalid={Boolean(idError)}
-                      onChange={(event) => {
-                        setTypedId(event.target.value);
-                        setIdError(undefined);
-                      }}
-                    />
-                  )}
-                </FormField>
-              ) : null}
-            </fieldset>
-            {cardReason && card && !card.pinSet ? (
-              <a className="inline-flex min-h-touch items-center text-action underline" href="/account/cards">
-                Set your game PIN
-              </a>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              {cartInfo ? (
-                <Button asChild variant="secondary">
-                  <a href="/cart">Back to cart</a>
-                </Button>
-              ) : (
-                <Button type="button" variant="secondary" onClick={() => setStep("speed")}>
-                  Back
-                </Button>
-              )}
-              <Button type="submit" variant="cta" size="lg" className="flex-1">
-                Review your order
-              </Button>
-            </div>
-          </form>
+            {(control) => (
+              <Select {...control} value={scenario} onChange={(event) => setScenario(event.target.value)}>
+                <option value="">None: pay normally</option>
+                {PAYMENT_SCENARIOS.map((name) => (
+                  <option key={name} value={name}>
+                    {name.toLowerCase().replaceAll("_", " ")}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
         ) : null}
-
-        {phase === "idle" && view === "review" ? (
-          <div className="flex flex-col gap-4 rounded-lg bg-surface p-4 md:p-6">
-            <Heading level={2} size="md" tabIndex={-1} ref={stepHeading}>
-              Review your order
-            </Heading>
-            {cartInfo ? (
-              <OrderGroupReview
-                totalPaise={total}
-                groups={quote.sellers.map((q) => {
-                  const info = cartInfo.groups.find((g) => g.sellerKey === q.sellerId);
-                  return {
-                    sellerId: q.sellerId,
-                    sellerName: info?.sellerName ?? "DeluluMart Originals",
-                    speedName: SPEED_COPY[q.speed].name,
-                    itemNames: info?.itemNames ?? [],
-                    deliveryFeePaise: parsePaise(q.deliveryFeePaise),
-                    totalPaise: parsePaise(q.totalPaise),
-                  };
-                })}
-              />
-            ) : null}
-            <dl className="flex flex-col gap-1 rounded-lg bg-surface-raised p-4 text-base">
-              {cartInfo ? null : (
-                <>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-fg-muted">Item</dt>
-                    <dd className="text-right text-fg">{ctx.productName}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-fg-muted">Delivery</dt>
-                    <dd className="text-fg">{SPEED_COPY[ctx.speed].name}</dd>
-                  </div>
-                </>
-              )}
-              <div className="flex justify-between gap-3">
-                <dt className="text-fg-muted">Deliver to</dt>
-                <dd className="text-right text-fg">{destinationText}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-fg-muted">Pay with</dt>
-                <dd className="text-fg">
-                  {effectiveMethod === "CARD"
-                    ? cardAlias
-                    : effectiveMethod === "DELULUPAY_ID"
-                      ? idText.trim().toLowerCase()
-                      : methodLabel(effectiveMethod)}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3 border-t border-border pt-2">
-                <dt className="text-fg-muted">Balance after</dt>
-                <dd>
-                  {balanceAfter !== null ? (
-                    balanceAfter >= 0n ? (
-                      <Price amountPaise={balanceAfter} display="exact" />
-                    ) : (
-                      <span className="font-semibold text-danger">Not enough balance</span>
-                    )
-                  ) : (
-                    "Not available"
-                  )}
-                </dd>
-              </div>
-            </dl>
-            <DestinationChoice
-              name="destination"
-              legend="Deliver to"
-              value={destination}
-              onChange={(value) => update({ ...ctx, destination: value })}
-              options={[
-                {
-                  value: FICTIONAL_SPOT,
-                  title: "Fictional delivery spot",
-                  text: "A made-up place in the Delulu world. No real address needed.",
-                  kind: "fictional",
-                },
-                ...saved.map((a) => ({
-                  value: a.id,
-                  title: a.labelName,
-                  text: a.text,
-                  kind: "real" as const,
-                  isDefault: a.isDefault,
-                })),
-              ]}
-              footer={
-                <div className="flex flex-col gap-1">
-                  {saved.length < (addresses.status === "ready" ? addresses.data.max : 5) ? (
-                    <a
-                      className="inline-flex min-h-touch items-center text-action underline"
-                      href={addAddressHref(sessionId)}
-                    >
-                      Add a new address
-                    </a>
-                  ) : null}
-                  <Text size="sm" muted>
-                    Nothing real ships — delivery is simulated. Sellers never see your address.
-                  </Text>
-                </div>
-              }
-            />
-            <FictionLabel>Fictional money. No real card or bank details are used.</FictionLabel>
-            {balanceAfter !== null && balanceAfter < 0n ? (
-              <Alert tone="danger" title="This costs more than your balance">
-                {cartInfo ? "Remove something from your cart." : "Pick something cheaper."}{" "}
-                <a className="text-action underline" href={cartInfo ? "/cart" : `/c/${ctx.category}`}>
-                  {cartInfo ? "Back to your cart" : "Browse cheaper items"}
-                </a>
-              </Alert>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="secondary" onClick={() => setStep("payment")}>
-                Back
-              </Button>
-              <Button
-                type="button"
-                variant="ctaStrong"
-                size="lg"
-                className="flex-1"
-                onClick={() => void startPayment()}
-              >
-                Pay now
-              </Button>
-            </div>
-          </div>
+        {cardReason && card && !card.pinSet ? (
+          <a className="inline-flex min-h-touch items-center text-action underline" href="/account/cards">
+            Set your game PIN
+          </a>
         ) : null}
-      </div>
+      </CheckoutSection>
     </CheckoutLayout>
   );
 }
@@ -976,7 +1031,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <CheckoutLayout
       header={<SessionHeader />}
       footer={<SiteFooter />}
-      steps={
+      heading={
         <Heading level={1} size="lg">
           Checkout
         </Heading>

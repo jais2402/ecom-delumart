@@ -243,7 +243,7 @@ try {
       await alice.getByRole("heading", { level: 1, name: product.name }).waitFor();
       await alice.getByRole("button", { name: "Buy now" }).click();
       await alice.waitForURL(/\/checkout\//);
-      await alice.getByRole("heading", { level: 2, name: "Delivery speed" }).waitFor();
+      await alice.getByRole("heading", { level: 2, name: "Delivery", exact: true }).waitFor();
       const standard = alice.getByRole("radio", { name: /Standard/ });
       await standard.waitFor();
       const label = await standard.evaluate((el) => el.closest("label")?.textContent ?? "");

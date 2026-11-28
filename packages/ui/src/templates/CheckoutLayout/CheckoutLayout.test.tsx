@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { CheckoutLayout } from "./CheckoutLayout";
 
@@ -7,42 +8,38 @@ function setup() {
     <CheckoutLayout
       header={<header>H</header>}
       footer={<footer>F</footer>}
-      steps={<nav aria-label="Checkout progress">Steps</nav>}
-      summary={<p>Summary text</p>}
+      heading={<h1>Checkout</h1>}
+      summary={
+        <section aria-label="Order summary">
+          <button type="button">Pay now</button>
+        </section>
+      }
     >
-      <h1>Delivery</h1>
+      <section aria-label="Payment">Methods</section>
     </CheckoutLayout>,
   );
 }
 
 describe("CheckoutLayout", () => {
-  it("shows steps, content and summary inside main", () => {
+  it("shows the title, the sections and the summary inside main, with no step bar", () => {
     setup();
     const main = screen.getByRole("main");
-    expect(within(main).getByRole("navigation", { name: "Checkout progress" })).toBeInTheDocument();
-    expect(within(main).getByRole("heading", { name: "Delivery" })).toBeInTheDocument();
-    expect(within(main).getByText("Summary text")).toBeInTheDocument();
+    expect(within(main).getByRole("heading", { level: 1, name: "Checkout" })).toBeInTheDocument();
+    expect(within(main).getByRole("region", { name: "Payment" })).toBeInTheDocument();
+    expect(within(main).getByRole("region", { name: "Order summary" })).toBeInTheDocument();
+    expect(within(main).queryByRole("navigation", { name: /progress/i })).toBeNull();
   });
-  it("labels the summary aside and stacks it on small screens", () => {
+  it("labels the summary aside, sticky on desktop and stacked on small screens", () => {
     setup();
     const aside = screen.getByRole("complementary", { name: "Your order" });
-    expect(aside.parentElement).toHaveClass("lg:grid-cols-[minmax(0,1fr)_22rem]");
+    expect(aside).toHaveClass("lg:sticky");
+    expect(aside.parentElement).toHaveClass("lg:grid-cols-[minmax(0,1fr)_24rem]");
     expect(aside.parentElement).not.toHaveClass("grid-cols-2");
   });
-  it("offers the summary as a toggle named Order summary with the total beside it", () => {
-    render(
-      <CheckoutLayout
-        header={<header>H</header>}
-        footer={<footer>F</footer>}
-        steps={<p>Steps</p>}
-        summary={<p>Totals</p>}
-        summaryHint="₹10"
-      >
-        x
-      </CheckoutLayout>,
-    );
-    const toggle = screen.getByRole("button", { name: /Order summary/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveTextContent("₹10");
+  it("keeps the summary's controls keyboard reachable", async () => {
+    setup();
+    await userEvent.tab(); // skip link
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Pay now" })).toHaveFocus();
   });
 });

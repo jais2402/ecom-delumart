@@ -33,6 +33,8 @@ export interface CheckoutContext {
   speed: Speed;
   /** Where to deliver: "FICTIONAL_SPOT" (the default, decisions.md #4) or a saved address id. */
   destination?: string;
+  /** A coupon code applied to a single-product quote at checkout (a cart's code lives in `cart`). */
+  couponCode?: string | null;
 }
 
 const memory = new Map<string, CheckoutContext>();
