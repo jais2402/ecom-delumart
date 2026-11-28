@@ -4,7 +4,7 @@ import type { OnboardingGateway } from "./onboarding-gateway";
 import { nextOnboardingPath, refreshSession } from "./session-store";
 
 /**
- * The real gateway: sign-in, phone, birthdate, account provisioning and PIN against /api/v1.
+ * The real gateway: sign-in, phone, handle, birthdate, account provisioning and PIN against /api/v1.
  * The code and PIN pass through here once and are never kept; only a flag that a code was
  * requested and the (public) card id live in module memory.
  */
@@ -67,6 +67,37 @@ export function createApiGateway(): OnboardingGateway {
       await api("/api/v1/onboarding/phone/verify", { method: "POST", body: { code } });
       codeSent = false;
       devCodeShown = null;
+      await refreshSession();
+    },
+    async checkHandle(handle) {
+      try {
+        const result = await api<{
+          available: boolean;
+          reason?: "INVALID" | "NOT_ALLOWED" | "TAKEN";
+        }>("/api/v1/onboarding/handle/check", { method: "POST", body: { handle } });
+        return result.available
+          ? { available: true }
+          : { available: false, reason: result.reason ?? "INVALID" };
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "RATE_LIMITED") {
+          return { available: false, reason: "RATE_LIMITED" };
+        }
+        throw error;
+      }
+    },
+    async suggestHandles(typed = "") {
+      try {
+        const result = await api<{ suggestions: string[] }>(
+          `/api/v1/onboarding/handle/suggestions?q=${encodeURIComponent(typed)}`,
+        );
+        return result.suggestions;
+      } catch {
+        // suggestions are a convenience: typing a handle works without them
+        return [];
+      }
+    },
+    async chooseHandle(handle) {
+      await api("/api/v1/onboarding/handle", { method: "POST", body: { handle } });
       await refreshSession();
     },
     async submitBirthdate(isoDate) {

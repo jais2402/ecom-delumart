@@ -111,6 +111,27 @@ const PRIVATE: PrivateRoute[] = [
     options: () => ({ body: { code: "000000" } }),
   },
   {
+    name: "handle",
+    handler: R.handle.POST,
+    method: "POST",
+    path: "/api/v1/onboarding/handle",
+    options: () => ({ body: { handle: "lamps-zzxx" } }),
+  },
+  {
+    name: "handle check",
+    handler: R.handleCheck.POST,
+    method: "POST",
+    path: "/api/v1/onboarding/handle/check",
+    options: () => ({ body: { handle: "lamps-zzxx" } }),
+  },
+  {
+    name: "handle suggestions",
+    handler: R.handleSuggestions.GET,
+    method: "GET",
+    path: "/api/v1/onboarding/handle/suggestions",
+    options: () => ({}),
+  },
+  {
     name: "birthdate",
     handler: R.birthdate.POST,
     method: "POST",

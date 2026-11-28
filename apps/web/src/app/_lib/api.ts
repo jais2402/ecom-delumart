@@ -169,6 +169,10 @@ export interface MeResponse {
     phoneRecorded?: boolean;
     /** The account's number was released to its confirmed owner: a number is needed again. */
     phoneReverifyRequired?: boolean;
+    /** The player has chosen a public handle. */
+    hasHandle?: boolean;
+    /** The handle step is still to do (false for accounts that finished onboarding earlier). */
+    handleRequired?: boolean;
     hasBirthdate: boolean;
     isAdult: boolean;
     provisioned: boolean;

@@ -240,7 +240,10 @@ export function HelpArticle() {
             &quot;Visible to others from tomorrow&quot;. Public reviews show the day, not the time, so a
             review cannot be matched to an order.
           </li>
-          <li>Reviews show your public handle if you set one, plus a &quot;Verified owner&quot; badge.</li>
+          <li>
+            Reviews show your public username, the name you chose when you signed up, plus a &quot;Verified
+            owner&quot; badge. Older accounts that never chose a username show no name.
+          </li>
           <li>
             The marketplace administrator can hide a review that breaks the rules, with a recorded reason, and
             can restore it. A hidden review leaves the list and the average; its author still sees it, with
@@ -252,6 +255,15 @@ export function HelpArticle() {
       <InfoSection id="account" title="Your account and privacy">
         <ul>
           <li>
+            <strong>Your username.</strong> You choose a username when you sign up, right after your phone
+            number. It is your public name on reviews, your shop and your profile: 3 to 24 lowercase letters,
+            numbers and hyphens. It is never your email or phone number, so pick something that is not your
+            real name. A username that is taken, that looks like one that is taken, or that imitates the name
+            of DeluluMart staff or a well-known word is refused, and the sign-up screen tells you which. You
+            choose it once: it cannot be changed later, and your <a href="/account/profile">Profile</a> shows
+            it without a way to edit it.
+          </li>
+          <li>
             <strong>Addresses are private.</strong> A saved address is stored encrypted and only you can see
             it. Sellers never see your address, or any location, for an order. You can keep up to five and
             delete any of them; deleting one removes it from past orders too.
@@ -259,7 +271,7 @@ export function HelpArticle() {
           <li>
             <strong>Your choices.</strong> On your <a href="/account/profile">Profile</a> you decide whether
             your collection is on a public shelf, whether your collector level shows and whether sellers see
-            your handle on orders.
+            your username on orders.
           </li>
           <li>
             <strong>Research.</strong> Play is analysed in de-identified form for research and product

@@ -86,9 +86,17 @@ export function useSession(): SessionState {
 export function nextOnboardingPath(
   onboarding: MeResponse["onboarding"],
   codeSent: boolean,
-): "/onboarding/phone" | "/onboarding/verify" | "/onboarding/birthdate" | "/onboarding/pin" | "/account" {
+):
+  | "/onboarding/phone"
+  | "/onboarding/verify"
+  | "/onboarding/handle"
+  | "/onboarding/birthdate"
+  | "/onboarding/pin"
+  | "/account" {
   if (!(onboarding.phoneRecorded ?? onboarding.phoneVerified))
     return codeSent ? "/onboarding/verify" : "/onboarding/phone";
+  // an account that finished onboarding before handles were required is never sent here (handleRequired is false)
+  if (onboarding.handleRequired === true) return "/onboarding/handle";
   if (!onboarding.hasBirthdate || !onboarding.isAdult) return "/onboarding/birthdate";
   if (!onboarding.provisioned || !onboarding.pinSet) return "/onboarding/pin";
   return "/account";

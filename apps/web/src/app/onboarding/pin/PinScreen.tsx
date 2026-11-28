@@ -11,7 +11,7 @@ import { useArrival } from "../../_lib/use-arrival";
 export function PinScreen() {
   const gateway = useGateway();
   const router = useRouter();
-  const { ready, headingRef } = useArrival(4);
+  const { ready, headingRef } = useArrival(5);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +28,7 @@ export function PinScreen() {
         setError(null);
         try {
           await gateway.setPin(pin);
-          advanceTo(5);
+          advanceTo(6);
           router.push("/onboarding/done");
         } catch (err) {
           setError(describeError(err));

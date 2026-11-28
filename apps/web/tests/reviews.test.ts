@@ -145,14 +145,22 @@ describe("public reviews (GET /api/v1/products/{id}/reviews)", () => {
     expect(res.text).not.toContain(userId);
     expect(res.text).not.toMatch(/@|userId|orderId|reviewId|createdAt|\d{2}:\d{2}/);
     const item = arr(res.json.items).find((i) => String(i.title) === "Mid");
+    // since 0140 a new account has chosen a handle in onboarding, and that is the author
+    const handle = str((await b.call(R.me.GET, "GET", "/api/v1/me")).json.profile?.handle);
     expect(item).toMatchObject({
       rating: 3,
       body: "Fine.",
-      author: null,
+      author: { handle },
       verifiedOwner: true,
       edited: false,
     });
     expect(str(item?.createdOn)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // an account that finished onboarding before handles were required has none: no name at all
+    await app.db.pool.query("UPDATE core.user_profile SET handle = NULL WHERE id = $1", [userId]);
+    const none = arr((await list(new Browser(), otherProductId)).json.items).find(
+      (i) => String(i.title) === "Mid",
+    );
+    expect(none).toMatchObject({ author: null });
   });
 });
 

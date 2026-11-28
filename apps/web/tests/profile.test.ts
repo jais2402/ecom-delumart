@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as profile from "../src/app/api/v1/profile/route";
 import { startTestApp, type TestApp } from "./helpers/app";
 import { Browser, str } from "./helpers/browser";
-import { player, R } from "./helpers/flows";
+import { clearUsername, player, R } from "./helpers/flows";
 
 /** POST /api/v1/profile: own handle, privacy switches and research opt-out. */
 let app: TestApp;
@@ -23,6 +23,7 @@ const uniqueHandle = () => `p-${Math.random().toString(36).slice(2, 10)}`;
 describe("POST /api/v1/profile", () => {
   it("the owner can update handle, privacy and research opt-out; the response is private", async () => {
     const { b } = await player({ pin: false });
+    await clearUsername(app, b); // a username chosen in onboarding is locked
     const handle = uniqueHandle();
     const res = await update(b, {
       handle,
@@ -61,11 +62,13 @@ describe("POST /api/v1/profile", () => {
 
   it("rejects a reserved handle and a handle someone else holds", async () => {
     const { b } = await player({ pin: false });
+    await clearUsername(app, b); // a username chosen in onboarding is locked
     const reserved = await update(b, { handle: "admin" });
     expect(reserved.status).toBe(409);
     expect(reserved.json.error?.code).toBe("CONFLICT");
 
     const other = await player({ pin: false });
+    await clearUsername(app, other.b);
     const taken = uniqueHandle();
     expect((await update(other.b, { handle: taken })).status).toBe(200);
     const clash = await update(b, { handle: taken });

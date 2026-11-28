@@ -168,6 +168,12 @@ export const SERVER_CONFIG = {
     },
     /** The signed-in player's own review reads per account (the product page's private overlay). */
     reviewReadActor: { scope: "reviews.read.actor", by: "actor", limit: 120, windowSeconds: 60 },
+    /**
+     * Handle choices saved in onboarding per account. The read-only availability check and the
+     * suggestions are limited inside the database per account (migration 0140: 30 a minute and 300
+     * a day; 20 suggestion calls an hour), so only the write has a rule here.
+     */
+    handleSetActor: { scope: "handle.set.actor", by: "actor", limit: 10, windowSeconds: 60 },
     /** Blocks and unblocks per account. */
     blockActor: { scope: "blocks.write.actor", by: "actor", limit: 30, windowSeconds: 60 },
     /** Browser analytics events per client address (beyond it events are dropped, still 204). */
@@ -225,6 +231,60 @@ export const SERVER_CONFIG = {
     /** Candidate sequences offered to provisioning: 1..5. */
     firstSequence: 1,
     candidates: 5,
+  },
+  /**
+   * Handle suggestions in onboarding: a word, a hyphen and a number. Nothing about the player is used
+   * (no email, phone or name), only these words and a random number.
+   */
+  handleSuggestions: {
+    words: [
+      "otter",
+      "lantern",
+      "mango",
+      "pebble",
+      "comet",
+      "fern",
+      "maple",
+      "harbor",
+      "willow",
+      "ember",
+      "cedar",
+      "falcon",
+      "meadow",
+      "orbit",
+      "pixel",
+      "river",
+      "sparrow",
+      "tulip",
+      "velvet",
+      "breeze",
+      "coral",
+      "dune",
+      "glacier",
+      "jasmine",
+      "kite",
+      "lotus",
+      "nimbus",
+      "opal",
+      "prism",
+      "quartz",
+      "raven",
+      "saffron",
+      "thistle",
+      "violet",
+      "wren",
+      "yarrow",
+    ],
+    minNumber: 10,
+    maxNumber: 999,
+    /** Candidates from the word list, and close to the typed text, made per call. */
+    candidates: 6,
+    nearCandidates: 6,
+    /** The database accepts at most 12 candidates a call. */
+    maxCandidates: 12,
+    /** Available ones shown: close to what was typed, then from the word list. */
+    nearShown: 3,
+    wordsShown: 2,
   },
   provision: {
     /** Tries with a fresh alias and DeluluPay id when the database answers BUSY. */

@@ -55,7 +55,7 @@ export function VerifyScreen({ challengeSiteKey = null }: { challengeSiteKey?: s
           guarded(async () => {
             await gateway.verifyPhoneCode(code);
             advanceTo(3);
-            router.push("/onboarding/birthdate");
+            router.push("/onboarding/handle");
           })
         }
         onResend={() =>

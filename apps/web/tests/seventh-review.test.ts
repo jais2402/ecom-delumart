@@ -8,7 +8,7 @@ import * as studioOrder from "../src/app/api/v1/studio/orders/[id]/route";
 import * as studioOrders from "../src/app/api/v1/studio/orders/route";
 import { startTestApp, type TestApp } from "./helpers/app";
 import { arr, type Browser, str } from "./helpers/browser";
-import { player, R } from "./helpers/flows";
+import { clearUsername, player, R } from "./helpers/flows";
 import { aMinuteLater, makeAdmin, publishedListing, type Seller, seller } from "./helpers/studio";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -146,6 +146,7 @@ describe("minor 5a: public coupon codes and user handles are screened", () => {
 
   it("minor 5a: a user handle that screening refuses is VALIDATION_FAILED; a look-alike is CONFLICT", async () => {
     const { b } = await player({ pin: false });
+    await clearUsername(app, b); // a username chosen in onboarding is locked
     const update = (handle: string) => b.call(profile.POST, "POST", "/api/v1/profile", { body: { handle } });
     const rejected = await update("paytm-deals");
     expect(rejected.status).toBe(422);

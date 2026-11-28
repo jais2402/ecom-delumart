@@ -39,6 +39,8 @@ describe("sign-in, onboarding and a first purchase", () => {
       // ninth review, major 1: the step (recorded) and the proof (verified) are reported apart
       phoneRecorded: false,
       phoneReverifyRequired: false,
+      hasHandle: false,
+      handleRequired: false,
       hasBirthdate: false,
       isAdult: false,
       provisioned: false,
@@ -64,7 +66,9 @@ describe("sign-in, onboarding and a first purchase", () => {
     expect(wallet0.status).toBe(200);
     expect(wallet0.json.balancePaise).toBe(STARTER_GRANT_PAISE.toString());
     expect(wallet0.json.bankAlias).toMatch(/^DM-ACCT-[A-Z]{8}$/);
-    expect(wallet0.json.delulupayId).toMatch(/^dm-[a-z]{10}@delulu$/);
+    // a player with a username (every new account since 0140) gets it as the DeluluPay id's name
+    const chosen = str((await b.call(R.me.GET, "GET", "/api/v1/me")).json.profile?.handle);
+    expect(wallet0.json.delulupayId).toBe(`${chosen}@delulu`);
     expect(wallet0.json.card).toMatchObject({ id: cardId, status: "ACTIVE", pinSet: false });
 
     const pinSet = await b.call(R.cardPin.POST, "POST", `/api/v1/cards/${cardId}/pin`, {
