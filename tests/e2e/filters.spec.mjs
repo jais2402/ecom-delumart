@@ -102,7 +102,11 @@ try {
         "the Shop select is not the shops in the results",
       );
     } else {
-      assert.equal(await page.getByRole("combobox", { name: "Shop" }).count(), 0, "a Shop select with one shop");
+      assert.equal(
+        await page.getByRole("combobox", { name: "Shop" }).count(),
+        0,
+        "a Shop select with one shop",
+      );
     }
   });
 
