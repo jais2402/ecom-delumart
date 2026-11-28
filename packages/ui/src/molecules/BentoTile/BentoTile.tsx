@@ -56,7 +56,7 @@ export function BentoTile({
         <Heading level={headingLevel} size="md" className="text-2xl text-current">
           {title}
         </Heading>
-        <p className="font-body text-sm text-fg-muted">{text}</p>
+        <p className="font-body text-sm text-fg">{text}</p>
         <Button asChild className="mt-1 bg-ink text-fg-on-ink hover:bg-ink/90">
           <a href={cta.href}>
             {cta.label}

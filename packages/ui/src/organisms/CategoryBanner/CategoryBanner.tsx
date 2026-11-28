@@ -40,7 +40,7 @@ export function CategoryBanner({
         <Heading level={1} size="xl">
           {name}
         </Heading>
-        <p className="max-w-reading font-body text-base text-fg-muted">{blurb}</p>
+        <p className="max-w-reading font-body text-base text-fg">{blurb}</p>
         <p className="rounded-pill bg-surface px-3 py-1 font-body text-sm font-semibold text-fg">
           {count} {count === 1 ? "product" : "products"}
         </p>
