@@ -2,6 +2,7 @@ import { createCipheriv, randomBytes } from "node:crypto";
 import { CONTACT_FLAG_CODES, CONTACT_RULES, CONTACT_TOPICS, DomainError } from "@delulu/core";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SEPARATOR_ACCEPTS, SEPARATOR_REJECTS } from "../../core/src/screening/separator-cases";
 import {
   adminContactMessage,
   adminContactMessages,
@@ -10,14 +11,7 @@ import {
   submitContactMessage,
 } from "../src/contact";
 import { user } from "./checkout-fixtures";
-import {
-  createTestDatabase,
-  inRolledBackTx,
-  stateOf,
-  type TestDatabase,
-  type TestUser,
-  uuidv7,
-} from "./helpers";
+import { createTestDatabase, stateOf, type TestDatabase, type TestUser, uuidv7 } from "./helpers";
 
 /**
  * The "Contact us" form and the Messages console (migration 0152; decision #27). The reply address
@@ -206,23 +200,70 @@ describe("contact messages (migration 0152; decision 27)", () => {
     });
 
     it("wave 2: all signed-out senders together are capped per hour (a flood backstop from configuration)", async () => {
-      await inRolledBackTx(pool, async (c) => {
-        await c.query(
+      const setCap = (n: number) =>
+        pool.query(
           `INSERT INTO core.config_version (values, effective_from)
-           SELECT jsonb_set(cv.values, '{contact_guest_messages_per_hour}', '1'), now() - interval '1 second'
+           SELECT jsonb_set(cv.values, '{contact_guest_messages_per_hour}', to_jsonb($1::int)), now() - interval '1 second'
              FROM core.config_version cv ORDER BY cv.id DESC LIMIT 1`,
+          [n],
         );
-        await c.query("SELECT set_config('app.session_id', '', true)");
-        await c.query("SET LOCAL ROLE app_web");
-        // guests already sent within the hour (earlier tests), so the cap of 1 is reached
-        const state = await c
-          .query("SELECT core.contact_submit(gen_random_uuid(), 'OTHER', 'hello there', NULL, '{}')")
-          .then(
-            () => "ok",
-            (e: { hint?: string }) => e.hint ?? "error",
-          );
-        expect(state).toBe("RATE_LIMITED");
-      });
+      const alerts = async () =>
+        (
+          await pool.query<{ payload: Record<string, unknown> }>(
+            "SELECT payload FROM audit.outbox WHERE type = 'contact_guest_cap_reached'",
+          )
+        ).rows.map((r) => r.payload);
+      // guests already sent within the hour (earlier tests), so a cap of 1 is reached
+      await setCap(1);
+      try {
+        const before = await pool.query<{ n: string }>(
+          "SELECT count(*) AS n FROM private.contact_message WHERE user_id IS NULL",
+        );
+        expect(await errorOf(send(null, "Flood one"))).toBe("RATE_LIMITED");
+        expect(await errorOf(send(null, "Flood two"))).toBe("RATE_LIMITED");
+        const after = await pool.query<{ n: string }>(
+          "SELECT count(*) AS n FROM private.contact_message WHERE user_id IS NULL",
+        );
+        expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
+        // wave 2 review m2: the flood is noticed: ONE alert for the hour, with the hour and the cap only
+        const found = await alerts();
+        expect(found).toHaveLength(1);
+        expect(Object.keys(found[0] ?? {}).sort()).toEqual(["cap", "hour"]);
+        expect(found[0]?.cap).toBe(1);
+        // a signed-in account is not affected by the guest cap
+        expect((await send(player, "Signed in still goes")).id).toBeTruthy();
+      } finally {
+        await setCap(CONTACT_RULES.guestPerHour);
+      }
+    });
+
+    it("wave 2 review M1/m1: the database refuses card and phone numbers behind any punctuation, CVV/PIN/OTP codes and spelled-out links; legitimate text passes", async () => {
+      for (const [body] of SEPARATOR_REJECTS) {
+        expect(
+          await stateOf(
+            pool,
+            "SELECT core.contact_submit(gen_random_uuid(), 'OTHER', $1, NULL, '{}')",
+            [body],
+            {
+              role: "app_web",
+            },
+          ),
+          body,
+        ).toBe("DM001");
+      }
+      for (const body of SEPARATOR_ACCEPTS) {
+        expect(
+          await stateOf(
+            pool,
+            "SELECT core.contact_submit(gen_random_uuid(), 'OTHER', $1, NULL, '{}')",
+            [body],
+            {
+              role: "app_web",
+            },
+          ),
+          body,
+        ).toBe("no error");
+      }
     });
 
     it("wave 2: sending writes one outbox row with the id and topic only: no person, no address, no text", async () => {

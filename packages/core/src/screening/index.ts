@@ -309,13 +309,41 @@ const DIGIT_WORDS: Readonly<Record<string, string>> = {
   nine: "9",
 };
 
+/**
+ * A run of digits joined by any separators that are not letters (wave 2 review M1: "4111,1111,…",
+ * "98765_43210" as well as spaces, dashes and brackets): between two digits any whitespace and at most
+ * three other non-letter characters. A currency sign starts a new run, so a list of prices
+ * ("₹1,99,999, ₹2,00,000") is not one number. A word that is not a spelled digit breaks the run.
+ * The same rule as core.has_long_digit_run (migration 0153).
+ */
+const DIGIT_RUN = /\d(?:\s*[^\p{L}\d\s₹$€£]{0,3}\s*\d)*/gu;
+
 function phoneLike(base: string): boolean {
-  const digitsOnly = base.replace(/\p{L}+/gu, (w) => DIGIT_WORDS[w] ?? "|");
-  for (const m of digitsOnly.matchAll(/\d[\d\s\-().+/]*/gu)) {
+  const digitsOnly = base.replace(/\p{L}+/gu, (w) => DIGIT_WORDS[w] ?? "x");
+  for (const m of digitsOnly.matchAll(DIGIT_RUN)) {
     if (m[0].replace(/\D/gu, "").length >= SCREENING_CONFIG.phoneDigitsMin) return true;
   }
   return false;
 }
+
+/**
+ * An explicit card security code, PIN or one-time code with its digits (wave 2 review M1): "cvv 123",
+ * "pin is 482913", "otp-123456". The same rule as core.has_payment_code (migration 0153).
+ */
+const PAYMENT_CODE =
+  /(?<![\p{L}\p{N}])(?:cvv2?|cvc2?|pin|otp)(?:\s+(?:is|was|no|number|code))?[^\p{L}\d]{0,5}\d{3,6}(?!\d)/u;
+
+/**
+ * Spelled-out links (wave 2 review m1): single letters spaced around a dot ("e v i l . c o m"), a
+ * bracketed dot ("evil(.)com", "evil [ . ] com") and a middle dot between letters with no space
+ * ("evil·com"). The same rule as core.has_spelled_link (migration 0153). Spaced middle dots ("fast ·
+ * fresh") stay prose.
+ */
+const SPELLED_LINK: readonly RegExp[] = [
+  /(?:(?<![\p{L}\p{N}])\p{L}\s+){2,}\.(?:\s*\p{L}(?![\p{L}\p{N}])){2,}/u,
+  /[\p{L}\p{N}]\s*[([{]\s*\.\s*[)\]}]\s*\p{L}{2,}/u,
+  /\p{L}[·•∙⋅]\p{L}{2,}/u,
+];
 
 function excessiveCaps(text: string): boolean {
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
@@ -332,10 +360,10 @@ function screenOne(text: string): ScreenCode[] {
   const t = tokens(text);
   const codes: ScreenCode[] = [];
   if (hasInvisible(text)) codes.push("INVISIBLE");
-  if (LINK_PATTERNS.some((r) => r.test(base))) codes.push("LINK");
+  if (LINK_PATTERNS.some((r) => r.test(base)) || SPELLED_LINK.some((r) => r.test(base))) codes.push("LINK");
   if (EMAIL_PATTERNS.some((r) => r.test(base))) codes.push("EMAIL");
   if (phoneLike(base)) codes.push("PHONE");
-  if (matchesAny(t, PAYMENT)) codes.push("PAYMENT");
+  if (matchesAny(t, PAYMENT) || PAYMENT_CODE.test(base)) codes.push("PAYMENT");
   if (matchesAny(t, BLOCKED)) codes.push("BLOCKED_TERM");
   if (matchesAny(t, OFFICIAL)) codes.push("OFFICIAL");
   if (matchesAny(t, BRAND)) codes.push("BRAND");

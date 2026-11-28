@@ -244,8 +244,13 @@ describe("contact messages", () => {
       "Call me on 98765 43210",
       "card 4111 1111 1111 1111",
       "mail me at a@example.com",
+      // wave 2 review M1/m1
+      "card 4111,1111,1111,1111",
+      "call 98765_43210",
+      "my cvv 123",
+      "e v i l . c o m",
     ]) {
-      const res = await send(b, { message });
+      const res = await send(await anonymous(), { message }); // a fresh address each: the per-address limit is 5 an hour
       expectError(res, 422, "VALIDATION_FAILED");
       expect(res.text).not.toContain(message);
     }
