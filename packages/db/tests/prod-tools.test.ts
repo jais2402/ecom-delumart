@@ -5,6 +5,7 @@ import {
   confirmTarget,
   connectionHasPassword,
   grantSuperAdmin,
+  normaliseOwnerString,
   parseOwnerTarget,
   scramSha256Verifier,
   strongPassword,
@@ -13,6 +14,26 @@ import {
 import { ADMIN_URL, createTestDatabase, provisionAccount, provisionInput } from "./helpers";
 
 describe("owner-terminal tools: target, confirmation, passwords", () => {
+  it("a pasted owner string with symbols in its password, or Supabase's placeholder, is still read; an empty or partial paste gets a clear reason", () => {
+    const host = "aws-0-ap-south-1.pooler.supabase.com:5432/postgres";
+    const user = "postgres.abcdefghijklmnopqrst";
+    for (const pw of ["pa#ss/w?rd", "p@ss:w#1", "50%off"]) {
+      const r = normaliseOwnerString(`  postgresql://${user}:${pw}@${host}\n`);
+      expect("url" in r).toBe(true);
+      if ("url" in r) {
+        expect(decodeURIComponent(new URL(r.url).password)).toBe(pw);
+        expect(parseOwnerTarget(r.url).projectRef).toBe("abcdefghijklmnopqrst");
+      }
+    }
+    const placeholder = normaliseOwnerString(`postgresql://${user}:[YOUR-PASSWORD]@${host}`);
+    expect("url" in placeholder && connectionHasPassword(placeholder.url)).toBe(false);
+    for (const bad of ["", "   ", "postgresql://postgres.abc", "mkyjsmxpuxbrxhsifwpk"]) {
+      const r = normaliseOwnerString(bad);
+      expect("error" in r).toBe(true);
+      if ("error" in r) expect(r.error).not.toContain(bad.trim() || "\u0000");
+    }
+  });
+
   it("ninth review, minor 6a: the owner connection string may come without its password, which is then typed at a hidden prompt and URL-encoded in", () => {
     const bare =
       "postgresql://postgres.abcdefghijklmnopqrst@aws-0-ap-south-1.pooler.supabase.com:5432/postgres";

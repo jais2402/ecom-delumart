@@ -20,6 +20,53 @@ export interface OwnerTarget {
 
 const REF = /^[a-z0-9]{20}$/;
 
+/**
+ * Makes a pasted owner connection string parseable without ever printing it. A password with `#`,
+ * `/`, `?` or `@` breaks URL parsing unless encoded, so the part between the user and the LAST `@`
+ * is URL-encoded here; Supabase's `[YOUR-PASSWORD]` placeholder counts as no password (it is then
+ * asked for at the hidden prompt). Returns `{ error }` with a reason safe to show when it cannot help.
+ */
+export function normaliseOwnerString(raw: string): { url: string } | { error: string } {
+  const text = raw.trim();
+  if (text === "") {
+    return {
+      error:
+        "Nothing was received at the prompt. Paste with Cmd+V (nothing appears; that is normal), then press Enter once.",
+    };
+  }
+  const m = /^(postgres(?:ql)?):\/\/([^:@/\s]+)(?::(.*))?@([^@/?#\s]+)(\/[^?#\s]*)?(\?[^#\s]*)?$/s.exec(text);
+  if (!m) {
+    return text.startsWith("postgres")
+      ? {
+          error:
+            "The connection string is incomplete: copy the whole Session pooler line from Supabase (Connect) and paste it again.",
+        }
+      : {
+          error:
+            "That does not look like a connection string: it must start with postgresql:// (Supabase: Connect -> Session pooler).",
+        };
+  }
+  const [, scheme, user, rawPassword, host, path, query] = m;
+  let password = rawPassword ?? "";
+  if (/^\[?your-password\]?$/i.test(password)) password = "";
+  let decoded = password;
+  try {
+    decoded = decodeURIComponent(password);
+  } catch {
+    // a literal % in the password: keep it as typed
+  }
+  const auth = decoded === "" ? user : `${user}:${encodeURIComponent(decoded)}`;
+  const url = `${scheme}://${auth}@${host}${path ?? ""}${query ?? ""}`;
+  try {
+    new URL(url);
+  } catch {
+    return {
+      error: "The connection string could not be read. Copy the Session pooler line from Supabase again.",
+    };
+  }
+  return { url };
+}
+
 export function parseOwnerTarget(connectionString: string): OwnerTarget {
   const url = new URL(connectionString);
   const host = url.hostname.toLowerCase();

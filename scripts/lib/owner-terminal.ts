@@ -14,6 +14,7 @@ import { connectionConfig, decodeCaCertificate } from "../../packages/db/src/con
 import {
   confirmTarget,
   connectionHasPassword,
+  normaliseOwnerString,
   type OwnerTarget,
   parseOwnerTarget,
   withConnectionPassword,
@@ -54,11 +55,23 @@ export async function ownerTarget(options: {
           "Never put it in Vercel or in a file you commit.",
       );
     }
-    url = await ask(
-      "Owner connection string (Supabase: Connect -> Session pooler, port 5432; the password may be left out; not shown): ",
-      true,
-    );
+    // A copied string can start with a line break, which ends the hidden prompt before the text
+    // arrives; an empty or unreadable answer is asked for again (three tries), never echoed.
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      url = await ask(
+        "Owner connection string (Supabase: Connect -> Session pooler, port 5432; the password may be left out; not shown): ",
+        true,
+        true,
+      );
+      const tried = normaliseOwnerString(url);
+      if ("url" in tried) break;
+      say(`${tried.error}${attempt < 3 ? " Try again." : ""}`);
+      if (attempt === 3) fail("No usable connection string was received.");
+    }
   }
+  const normalised = normaliseOwnerString(url);
+  if ("error" in normalised) fail(normalised.error);
+  url = normalised.url;
   let target: OwnerTarget;
   try {
     target = parseOwnerTarget(url);
@@ -119,21 +132,24 @@ export function describeTarget(target: OwnerTarget): string {
 }
 
 /** Asks a question on the terminal; `hidden` does not echo what is typed. */
-export async function ask(question: string, hidden = false): Promise<string> {
+export async function ask(question: string, hidden = false, skipEmpty = false): Promise<string> {
   if (!process.stdin.isTTY)
     fail("This needs an interactive terminal (or the documented environment variables).");
   const rl = createInterface({ input: process.stdin, output: process.stderr, terminal: true });
   if (hidden) {
+    // nothing typed or pasted is echoed (the question itself is written directly below)
     const r = rl as unknown as { _writeToOutput: (s: string) => void };
-    let asked = false;
-    r._writeToOutput = (s: string) => {
-      if (!asked) {
-        process.stderr.write(s);
-        asked = true;
-      }
-    };
+    r._writeToOutput = () => {};
   }
-  const answer = await new Promise<string>((resolve) => rl.question(question, resolve));
+  // skipEmpty: a paste that starts with a line break would otherwise end the prompt with nothing
+  // and lose the text after it, so empty lines are ignored until something arrives.
+  const answer = await new Promise<string>((resolve) => {
+    process.stderr.write(question);
+    rl.on("line", (line) => {
+      if (skipEmpty && cleanAnswer(line) === "") return;
+      resolve(line);
+    });
+  });
   rl.close();
   if (hidden) process.stderr.write("\n");
   return cleanAnswer(answer);
