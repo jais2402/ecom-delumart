@@ -7,10 +7,10 @@ import { type FocusEvent, type KeyboardEvent, useCallback, useEffect, useRef, us
  * focus back on the trigger; so does a press outside or moving focus out. Spread `rootProps` on
  * the element that wraps the trigger and the panel.
  */
-export function useDismissable() {
+export function useDismissable<T extends HTMLElement = HTMLButtonElement>() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<T>(null);
 
   useEffect(() => {
     if (!open) return;

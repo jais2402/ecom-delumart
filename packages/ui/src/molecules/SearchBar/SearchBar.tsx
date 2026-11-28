@@ -32,9 +32,14 @@ export type SearchBarProps = Omit<ComponentPropsWithRef<"form">, "onSubmit" | "r
   variant?: "default" | "pill";
   /**
    * When given (even empty), the field becomes a combobox with a listbox of these suggestions
-   * under it. The parent decides when there are any (after a delay, from two characters on).
+   * under it. The parent decides when there are any (after a delay, from three characters on).
    */
   suggestions?: readonly SearchSuggestion[];
+  /**
+   * A line at the top of the list that is not a choice, e.g. "No products found for 'x'"; the rows
+   * after it are the alternatives. The list opens for it even when there are no rows.
+   */
+  notice?: string;
   /** Called with the text of the field as it changes, so the parent can look for suggestions. */
   onQueryChange?: (query: string) => void;
   /** Called when a suggestion is chosen; without it the browser goes to the suggestion's address. */
@@ -55,6 +60,7 @@ export function SearchBar({
   label = "Search",
   variant = "default",
   suggestions,
+  notice,
   onQueryChange,
   onSelectSuggestion,
   className,
@@ -69,7 +75,7 @@ export function SearchBar({
   const pill = variant === "pill";
   const combo = suggestions !== undefined;
   const rows = suggestions ?? [];
-  const listOpen = combo && open && rows.length > 0;
+  const listOpen = combo && open && (rows.length > 0 || Boolean(notice));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -175,6 +181,11 @@ export function SearchBar({
               aria-label="Search suggestions"
               className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-lg border border-border bg-surface py-2 text-fg shadow-overlay"
             >
+              {notice ? (
+                <div role="presentation" className="px-5 py-2 font-body text-base font-bold">
+                  {notice}
+                </div>
+              ) : null}
               {rows.map((row, index) => (
                 // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; aria-activedescendant names the row
                 // biome-ignore lint/a11y/useKeyWithClickEvents: the field handles the keys (arrows and Enter) for every row
@@ -197,7 +208,9 @@ export function SearchBar({
             </div>
           ) : null}
           <p role="status" className="sr-only">
-            {listOpen ? `${rows.length} ${rows.length === 1 ? "suggestion" : "suggestions"} available` : ""}
+            {listOpen
+              ? `${notice ? `${notice}. ` : ""}${rows.length} ${rows.length === 1 ? "suggestion" : "suggestions"} available`
+              : ""}
           </p>
         </>
       ) : null}

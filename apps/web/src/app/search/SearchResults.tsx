@@ -1,12 +1,14 @@
 "use client";
 
-import { Heading, ProductGrid, SearchBar, SortMenu } from "@delulu/ui";
+import { Heading, NoResults, ProductGrid, SearchBar, SortMenu } from "@delulu/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CATEGORIES } from "../../data/seed-catalog";
 import { toShopGridItem } from "../_components/shop-items";
 import { trackClient } from "../_lib/analytics";
 import type { ProductResponse } from "../_lib/api";
 import { useBlockedSellerKeys, withoutBlocked } from "../_lib/blocks-store";
+import { closestNames } from "../_lib/search-suggestions";
 import { isSortKey, SORT_OPTIONS, type SortKey, sortItems } from "../_lib/sort-items";
 import { usePublicCatalog } from "../_lib/use-public-catalog";
 
@@ -26,6 +28,18 @@ export function SearchResults({ products: initial }: { products: readonly Produc
       .map(toShopGridItem);
   }, [products, query]);
   const shown = useMemo(() => sortItems(results, sort), [results, sort]);
+  // when nothing matches: the closest names (matched in the browser) to try instead
+  const alternatives = useMemo(
+    () =>
+      query.trim() && results.length === 0
+        ? closestNames(query, products).map((product) => ({
+            label: product.name,
+            href: `/search?q=${encodeURIComponent(product.name)}`,
+          }))
+        : [],
+    [query, results.length, products],
+  );
+  const departments = CATEGORIES.map((category) => ({ label: category.name, href: `/c/${category.slug}` }));
 
   // one search event per query: its length and result count only, never the query itself
   const tracked = useRef<string | null>(null);
@@ -62,14 +76,10 @@ export function SearchResults({ products: initial }: { products: readonly Produc
           <SortMenu options={SORT_OPTIONS} value={sort} onChange={(key) => isSortKey(key) && setSort(key)} />
         ) : null}
       </div>
-      {query ? (
-        <ProductGrid
-          items={shown}
-          label="Search results"
-          headingLevel={2}
-          emptyTitle="Nothing matches that search"
-          emptyDescription="Try a shorter word, like “jar” or “moon”."
-        />
+      {query && results.length === 0 ? (
+        <NoResults query={query.trim()} alternatives={alternatives} departments={departments} />
+      ) : query ? (
+        <ProductGrid items={shown} label="Search results" headingLevel={2} />
       ) : null}
     </div>
   );

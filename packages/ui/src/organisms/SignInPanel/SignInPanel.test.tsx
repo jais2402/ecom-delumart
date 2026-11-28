@@ -60,4 +60,25 @@ describe("SignInPanel", () => {
     expect(screen.queryByText(/We email you/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in locally" })).toBeInTheDocument();
   });
+  it("says Welcome with one line of invitation and keeps the fictional-money line", () => {
+    render(<SignInPanel onGoogle={noop} onEmailSubmit={noop} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Welcome" })).toBeInTheDocument();
+    expect(screen.getByText("Sign in or create an account to start shopping")).toBeInTheDocument();
+    expect(screen.getByText(/fictional money/)).toBeInTheDocument();
+  });
+  it("after the email is sent shows the address with a Change link that goes back", async () => {
+    const onUseDifferentEmail = vi.fn();
+    render(
+      <SignInPanel
+        onGoogle={noop}
+        onEmailSubmit={noop}
+        sentTo="asha@example.com"
+        onUseDifferentEmail={onUseDifferentEmail}
+        afterSent={<p>code entry</p>}
+      />,
+    );
+    expect(screen.getByText("code entry")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Change email address" }));
+    expect(onUseDifferentEmail).toHaveBeenCalledOnce();
+  });
 });

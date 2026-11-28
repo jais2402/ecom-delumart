@@ -4,6 +4,7 @@ import type { ProductResponse } from "./api";
 import { motifOfCategory } from "./category-style";
 import { parsePaise } from "./money";
 import { photoSrcOf } from "./product-photos";
+import { cardDelivery } from "./speeds";
 
 /**
  * Platform seed products are always labelled as DeluluMart Originals.
@@ -58,6 +59,7 @@ export function toGridItem(product: ProductResponse): ProductGridItem {
     storeName: storeNameOf(product),
     zapEligible: product.zap,
     stock: stockStateOf(product),
+    delivery: cardDelivery(product.zap),
   };
 }
 

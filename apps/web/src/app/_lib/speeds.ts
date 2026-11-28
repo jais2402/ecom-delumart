@@ -21,6 +21,15 @@ export function arrivalPhrase(speed: Speed): string {
   return ms % HOUR_MS === 0 ? `about ${ms / HOUR_MS} hours` : `about ${Math.round(ms / MINUTE_MS)} minutes`;
 }
 
+/** The delivery line on a product card: the standard arrival, or for Zap-eligible products the configured Zap minutes. */
+export function cardDelivery(zapEligible: boolean): { standardArrival: string; zapReady?: string } {
+  const minutes = Math.round(DEFAULT_DELIVERY_DURATIONS_MS.ZAP / MINUTE_MS);
+  return {
+    standardArrival: `Arrives in ${arrivalPhrase("STANDARD")}`,
+    ...(zapEligible ? { zapReady: `Zap: ready in about ${minutes} min` } : {}),
+  };
+}
+
 /** The header's delivery pill: its label, and the speeds its popover explains with their configured arrival times. */
 export const DELIVERY_PILL = {
   label: "Standard or Zap delivery",

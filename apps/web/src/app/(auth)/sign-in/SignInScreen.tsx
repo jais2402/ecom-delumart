@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, FormField, Input, SignInPanel } from "@delulu/ui";
+import { Alert, Button, CodeBoxes, DEFAULT_RESEND_SECONDS, ResendCountdown, SignInPanel } from "@delulu/ui";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Challenge } from "../../_components/Challenge";
@@ -22,7 +22,8 @@ import {
 } from "../../_lib/supabase-sign-in";
 import { useArrival } from "../../_lib/use-arrival";
 
-const CODE = /^\d{6,10}$/;
+const CODE_LENGTH = 6;
+const CODE = new RegExp(`^\\d{${CODE_LENGTH}}$`);
 
 const CHECK_FIRST = "Complete the security check below first.";
 
@@ -47,6 +48,8 @@ export function SignInScreen({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(callbackErrorMessage(callbackError));
   const [sentTo, setSentTo] = useState<string | null>(null);
+  /** An address to put back in the email field (after "Send again" needs a fresh security check). */
+  const [prefill, setPrefill] = useState("");
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<string | null>(null);
@@ -97,7 +100,7 @@ export function SignInScreen({
     event.preventDefault();
     if (sentTo === null) return;
     if (!CODE.test(code)) {
-      setCodeError("Enter the code from the email: 6 or more digits.");
+      setCodeError(`Enter the ${CODE_LENGTH}-digit code from the email.`);
       return;
     }
     if (siteKey !== null && challenge === null) {
@@ -116,6 +119,28 @@ export function SignInScreen({
     }
   }
 
+  /**
+   * "Send again": with no security check configured the email goes out at once. With one, a new
+   * email needs a fresh check made for that action, so the form comes back with the address filled in.
+   */
+  async function resend() {
+    if (sentTo === null) return;
+    if (siteKey !== null) {
+      setPrefill(sentTo);
+      setSentTo(null);
+      setCode("");
+      setCodeError(null);
+      return;
+    }
+    setCodeError(null);
+    try {
+      await startEmailSignIn(sentTo, null);
+    } catch (err) {
+      setCodeError(describeError(err) || messageOf(err));
+      throw err;
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <SignInPanel
@@ -124,7 +149,9 @@ export function SignInScreen({
         devMode={dev}
         error={error}
         sentTo={sentTo}
+        defaultEmail={prefill}
         onUseDifferentEmail={() => {
+          setPrefill("");
           setSentTo(null);
           setCode("");
           setCodeError(null);
@@ -135,23 +162,27 @@ export function SignInScreen({
               <Alert tone="info">
                 The link works only in this browser. You can also type the code from the email.
               </Alert>
-              <FormField label="Code from the email" hint="Only digits." error={codeError}>
-                {(control) => (
-                  <Input
-                    {...control}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={10}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                    className="font-mono tracking-widest"
-                  />
-                )}
-              </FormField>
-              <Button type="submit" loading={pending}>
+              <CodeBoxes
+                label="Sign-in code"
+                length={CODE_LENGTH}
+                value={code}
+                disabled={pending}
+                invalid={codeError !== null}
+                {...(codeError ? { describedBy: "sign-in-code-error" } : {})}
+                onChange={(next) => {
+                  setCode(next);
+                  if (codeError) setCodeError(null);
+                }}
+              />
+              {codeError ? (
+                <p id="sign-in-code-error" role="alert" className="font-body text-sm font-medium text-danger">
+                  {codeError}
+                </p>
+              ) : null}
+              <Button type="submit" variant="cta" size="lg" loading={pending}>
                 Sign in with the code
               </Button>
+              <ResendCountdown seconds={DEFAULT_RESEND_SECONDS} pending={pending} onResend={resend} />
             </form>
           )
         }

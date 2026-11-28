@@ -72,5 +72,25 @@ describe("SearchBar", () => {
       await userEvent.type(screen.getByRole("combobox"), "ja");
       expect(onQueryChange).toHaveBeenLastCalledWith("ja");
     });
+    it("shows a notice line that is not a choice above the alternatives, and opens for it alone", async () => {
+      const { rerender } = render(
+        <SearchBar onSearch={() => {}} suggestions={[]} notice="No products found for “xyz”" />,
+      );
+      const field = screen.getByRole("combobox", { name: "Search" });
+      await userEvent.type(field, "xyz");
+      expect(field).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText("No products found for “xyz”")).toBeInTheDocument();
+      expect(screen.queryAllByRole("option")).toHaveLength(0);
+      rerender(
+        <SearchBar
+          onSearch={() => {}}
+          suggestions={[{ id: "a", label: "Monsoon in a jar", href: "/p/a", kind: "Did you mean" }]}
+          notice="No products found for “xyz”"
+        />,
+      );
+      expect(screen.getAllByRole("option")).toHaveLength(1);
+      await userEvent.keyboard("{Escape}");
+      expect(field).toHaveAttribute("aria-expanded", "false");
+    });
   });
 });
