@@ -1,17 +1,39 @@
-import { Breadcrumbs, Heading, ProductPicture, Text } from "@delulu/ui";
+import { formatInrCompact } from "@delulu/core";
+import {
+  Breadcrumbs,
+  DisclosurePanel,
+  Heading,
+  PackageIcon,
+  ProductGallery,
+  RoundIconRow,
+  SparklesIcon,
+  StockBadge,
+  StoreIcon,
+  TagIcon,
+  Text,
+  TruckIcon,
+  ZapIcon,
+} from "@delulu/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BuyPanel } from "../../_components/BuyPanel";
+import { ProductRatingLine } from "../../_components/ProductRatingLine";
+import { ProductReviewsCard } from "../../_components/ProductReviewsCard";
 import { RecentlyViewedRail, RecentlyViewedRecorder } from "../../_components/RecentlyViewed";
+import { RelatedRail } from "../../_components/RelatedRail";
 import { RecoveryScreen } from "../../_components/recovery/RecoveryScreen";
 import { ProductReviews } from "../../_components/reviews/ProductReviews";
+import { SaveToggle } from "../../_components/SaveToggle";
 import { ShopShell } from "../../_components/ShopShell";
 import { ProductSafetyActions } from "../../_components/safety/ProductSafetyActions";
 import { TrackEvent } from "../../_components/TrackEvent";
-import { categoryName, storeNameOf } from "../../_lib/catalog";
-import { loadProduct, loadProductPage } from "../../_lib/catalog-server";
+import { categoryName, stockStateOf, storeNameOf } from "../../_lib/catalog";
+import { loadCatalog, loadProduct, loadProductPage } from "../../_lib/catalog-server";
 import { motifOfCategory } from "../../_lib/category-style";
+import { parsePaise } from "../../_lib/money";
+import { PRODUCT_PAGE_CONFIG } from "../../_lib/product-page-config";
 import { photoSrcOf } from "../../_lib/product-photos";
+import { arrivalPhrase } from "../../_lib/speeds";
 
 /** Public. Ownership and balance are added in the browser by BuyPanel. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -36,6 +58,16 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     );
   }
   const product = page.product;
+  // the same department's other products, from the public catalogue read the category page also uses
+  const related = (await loadCatalog(product.category))
+    .filter((other) => other.id !== product.id && other.available)
+    .slice(0, PRODUCT_PAGE_CONFIG.relatedCount);
+  const stock = stockStateOf(product);
+  const shop = storeNameOf(product);
+  const saving =
+    product.referencePricePaise && parsePaise(product.referencePricePaise) > parsePaise(product.pricePaise)
+      ? parsePaise(product.referencePricePaise) - parsePaise(product.pricePaise)
+      : null;
 
   return (
     <ShopShell>
@@ -48,70 +80,129 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           { label: product.name },
         ]}
       />
-      <div className="mt-6 grid items-start gap-4 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-6">
-        <div className="flex flex-col gap-8 rounded-lg bg-surface p-5 md:p-6">
-          <ProductPicture
-            imageSrc={photoSrcOf(product)}
-            hue={product.templateId}
-            seed={product.name}
-            motif={motifOfCategory(product.category)}
-            alt={product.altText}
-            eager
-          />
-          <section
-            aria-labelledby="description"
-            className="hidden flex-col gap-3 border-t border-border pt-8 md:flex"
-          >
-            <Heading level={2} size="md" id="description" className="text-2xl">
-              Description
-            </Heading>
-            <Text muted>{product.description}</Text>
-          </section>
-        </div>
-        <div className="flex flex-col gap-6 rounded-lg bg-surface p-5 md:p-6">
-          <div className="flex flex-col gap-2">
-            <Text as="span" size="sm" muted>
-              Sold by{" "}
-              {product.storeHandle ? (
-                <a
-                  className="inline-flex min-h-touch items-center text-action underline"
-                  href={`/store/${product.storeHandle}`}
-                >
-                  {storeNameOf(product)}
-                </a>
-              ) : (
-                storeNameOf(product)
-              )}
-            </Text>
-            <Heading level={1} size="lg" className="text-2xl font-semibold md:text-3xl">
-              {product.name}
-            </Heading>
-            {product.hook ? <Text muted>{product.hook}</Text> : null}
-            {/* Room for a rating summary (stars and review count) once ratings exist. Nothing is drawn now. */}
+      {/* room under the content for the fixed price bar on phones */}
+      <div className="mt-6 flex flex-col gap-4 pb-32 md:gap-6 md:pb-0">
+        <ProductGallery
+          imageSrc={photoSrcOf(product)}
+          hue={product.templateId}
+          seed={product.name}
+          motif={motifOfCategory(product.category)}
+          alt={product.altText}
+          badge={categoryName(product.category)}
+        />
+        <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:gap-6">
+          <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+            <section
+              aria-label="About this product"
+              className="flex flex-col gap-4 rounded-lg bg-surface p-4 md:p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <Heading level={1} size="lg" className="text-2xl font-bold break-words md:text-4xl">
+                  {product.name}
+                </Heading>
+                <SaveToggle productId={product.id} name={product.name} round />
+              </div>
+              <ProductRatingLine productId={product.id} />
+              {product.hook ? <Text muted>{product.hook}</Text> : null}
+              <ul className="flex flex-col gap-3 border-t border-border pt-4">
+                <li>
+                  <RoundIconRow
+                    icon={StoreIcon}
+                    title="Sold by"
+                    text={
+                      product.storeHandle ? (
+                        <a
+                          className="inline-flex min-h-touch items-center text-action underline"
+                          href={`/store/${product.storeHandle}`}
+                        >
+                          {shop}
+                        </a>
+                      ) : (
+                        shop
+                      )
+                    }
+                  />
+                </li>
+                <li>
+                  <RoundIconRow icon={PackageIcon} title="Availability" text={<StockBadge {...stock} />} />
+                </li>
+                <li>
+                  <RoundIconRow
+                    icon={TruckIcon}
+                    title="Delivery options"
+                    text={
+                      product.zap ? "Standard or Zap, chosen at checkout" : "Standard, chosen at checkout"
+                    }
+                  />
+                </li>
+                {product.edition ? (
+                  <li>
+                    <RoundIconRow
+                      icon={SparklesIcon}
+                      title="Exclusive edition"
+                      text={`${product.edition.issued} of ${product.edition.supply} issued. The supply is fixed and will never grow.`}
+                    />
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+            <DisclosurePanel title="Description">
+              <Text muted>{product.description}</Text>
+            </DisclosurePanel>
+            <DisclosurePanel title="Delivery">
+              <ul aria-label="Delivery and availability" className="flex flex-col gap-4">
+                <li>
+                  <RoundIconRow
+                    icon={TruckIcon}
+                    title="Standard delivery"
+                    text={`Arrives in ${arrivalPhrase("STANDARD")}.`}
+                    status="Always available"
+                  />
+                </li>
+                <li>
+                  {product.zap ? (
+                    <RoundIconRow
+                      icon={ZapIcon}
+                      title="Zap delivery"
+                      text={`Arrives in ${arrivalPhrase("ZAP")}.`}
+                      status="Available for this product"
+                    />
+                  ) : (
+                    <RoundIconRow
+                      icon={ZapIcon}
+                      title="Delivery speed"
+                      text="You choose the delivery speed at checkout."
+                    />
+                  )}
+                </li>
+                {saving !== null ? (
+                  <li>
+                    <RoundIconRow
+                      icon={TagIcon}
+                      title="On sale"
+                      text={`You save ${formatInrCompact(saving)} on the usual price.`}
+                    />
+                  </li>
+                ) : null}
+              </ul>
+            </DisclosurePanel>
           </div>
-          <BuyPanel product={product} />
-          <section
-            aria-labelledby="description-mobile"
-            className="flex flex-col gap-3 border-t border-border pt-6 md:hidden"
-          >
-            <Heading level={2} size="md" id="description-mobile" className="text-2xl">
-              Description
-            </Heading>
-            <Text muted>{product.description}</Text>
-          </section>
-          <ProductSafetyActions
-            productId={product.id}
-            productName={product.name}
-            companyId={product.sellerKey && product.sellerKey !== "SEED" ? product.sellerKey : null}
-            shopName={storeNameOf(product)}
-          />
+          <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+            <BuyPanel product={product} />
+            <ProductReviewsCard productId={product.id} />
+            <ProductSafetyActions
+              productId={product.id}
+              productName={product.name}
+              companyId={product.sellerKey && product.sellerKey !== "SEED" ? product.sellerKey : null}
+              shopName={shop}
+            />
+          </div>
         </div>
-      </div>
-      {/* Ratings and reviews (decisions.md #14): self-contained, below the description */}
-      <div className="mt-4 md:mt-6">
+        {/* Ratings and reviews (decisions.md #14): self-contained, below the description */}
         <ProductReviews productId={product.id} />
+        <RelatedRail products={related} seeAllHref={`/c/${product.category}`} />
+        <RecentlyViewedRail excludeId={product.id} />
       </div>
-      <RecentlyViewedRail excludeId={product.id} className="mt-6 md:mt-8" />
     </ShopShell>
   );
 }

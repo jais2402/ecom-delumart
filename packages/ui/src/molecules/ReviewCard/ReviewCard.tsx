@@ -2,7 +2,7 @@ import type { ComponentPropsWithRef } from "react";
 import { StarRating } from "../../atoms/StarRating";
 import { cn } from "../../lib/cn";
 
-export type ReviewCardProps = Omit<ComponentPropsWithRef<"article">, "children"> & {
+export type ReviewCardProps = Omit<ComponentPropsWithRef<"article">, "children" | "title"> & {
   /** The public handle without the @; "Verified owner" is drawn when there is none. */
   handle: string | null;
   /** 1 to 5. */

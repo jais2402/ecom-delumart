@@ -1,6 +1,7 @@
 /** A small, named set of glyphs so apps never import lucide-react directly. */
 export {
   ArrowLeft as ArrowLeftIcon,
+  ArrowRight as ArrowRightIcon,
   AtSign as AtSignIcon,
   Ban as BanIcon,
   Boxes as BoxesIcon,
