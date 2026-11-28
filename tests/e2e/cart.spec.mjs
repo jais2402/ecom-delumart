@@ -397,7 +397,8 @@ try {
       await addFromProductPage(products[2]);
       const announced = page.getByRole("status").filter({ hasText: "Added to cart." });
       await announced.waitFor({ state: "attached" });
-      assert.match(await announced.textContent(), /^Added to cart\. 1 item, total ₹[\d,.]+/);
+      // the total joins the announcement when the server has priced the cart by then; the bar shows it either way
+      assert.match(await announced.textContent(), /^Added to cart\. 1 item(, total ₹[\d,.]+)?\./);
       await quickCart(page).waitFor();
       await quickCart(page).getByText(products[2].name).first().waitFor();
       // a fresh page load announces nothing

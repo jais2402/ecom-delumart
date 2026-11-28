@@ -39,7 +39,11 @@ export function QuickCartChip({
       {...props}
     >
       {href ? (
-        <a href={href} title={name} className="min-w-0 rounded-sm hover:underline">
+        <a
+          href={href}
+          title={name}
+          className="inline-flex min-h-touch min-w-0 items-center rounded-sm hover:underline"
+        >
           {label}
         </a>
       ) : (

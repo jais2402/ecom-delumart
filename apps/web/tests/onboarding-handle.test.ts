@@ -319,6 +319,12 @@ describe("owner request: suggested handles", () => {
   });
 });
 
+/** Rate windows are whole minutes: start a burst early in a minute so it cannot straddle two. */
+const freshMinute = async (): Promise<void> => {
+  const second = new Date().getSeconds();
+  if (second > 45) await new Promise((resolve) => setTimeout(resolve, (61 - second) * 1000));
+};
+
 describe("owner review: enumeration limits and fallbacks", () => {
   /** Accounts that all come from one client address. */
   async function sameAddress(n: number): Promise<Browser[]> {
@@ -329,6 +335,7 @@ describe("owner review: enumeration limits and fallbacks", () => {
   }
 
   it("M2: the check is limited per client address (120 a minute) across accounts", async () => {
+    await freshMinute();
     const accounts = await sameAddress(5);
     let limited = 0;
     for (const b of accounts) {
@@ -341,9 +348,10 @@ describe("owner review: enumeration limits and fallbacks", () => {
     const fresh = await withPhone();
     fresh.peer = accounts[0]?.peer ?? null;
     expect((await check(fresh, uniqueHandle())).status).toBe(429);
-  });
+  }, 40_000);
 
   it("M2: saving is limited per client address (30 a minute) across accounts, refused attempts included", async () => {
+    await freshMinute();
     const holder = await withPhone();
     const taken = uniqueHandle();
     expect((await choose(holder, taken)).status).toBe(200);
@@ -355,9 +363,10 @@ describe("owner review: enumeration limits and fallbacks", () => {
       }
     }
     expect(limited).toBeGreaterThan(0);
-  });
+  }, 40_000);
 
   it("M2: suggestions are limited per client address (60 a minute) across accounts", async () => {
+    await freshMinute();
     const accounts = await sameAddress(4);
     let limited = 0;
     for (const b of accounts) {
@@ -366,7 +375,7 @@ describe("owner review: enumeration limits and fallbacks", () => {
       }
     }
     expect(limited).toBeGreaterThan(0);
-  });
+  }, 40_000);
 
   it("M2: one account's suggestions use up its daily budget (every candidate counts) and then even a check is refused", async () => {
     const b = await withPhone();

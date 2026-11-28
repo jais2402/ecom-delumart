@@ -158,7 +158,7 @@ export function HeroCarousel({
         })}
       </div>
       {count > 1 ? (
-        <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center rounded-t-xl bg-bg px-2 pt-1">
+        <div className="absolute bottom-0 left-1/2 flex max-w-full -translate-x-1/2 items-center rounded-t-xl bg-bg px-2 pt-1">
           <button
             type="button"
             aria-label={`Previous slide in ${label}`}
@@ -167,7 +167,14 @@ export function HeroCarousel({
           >
             <Icon icon={ChevronLeft} />
           </button>
-          <PillDots count={count} current={current} onSelect={go} label={`Choose a slide in ${label}`} />
+          {/* each dot is a full touch target, so on narrow phones only the arrows and pause show */}
+          <PillDots
+            count={count}
+            current={current}
+            onSelect={go}
+            label={`Choose a slide in ${label}`}
+            className="max-sm:hidden"
+          />
           {canPause ? (
             <button
               type="button"
