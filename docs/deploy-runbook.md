@@ -333,9 +333,11 @@ ever one Super Admin; running it for another email moves the role. **Safe to sha
   console page and the history on **Reconciliation**; a failed or timed-out run writes an alert and, after three in a
   row (`reconciliation_max_consecutive_failures`), switches purchases off the same way; if the job stops running for more
   than 25 hours the console banner says the reconciliation has gone quiet and `GET /api/v1/admin/health` reports
-  `reconciliation.status: "stale"` (the jobs run writes the one alert). Hobby allows two cron jobs, one run a day each.
-  To run it by hand or from another scheduler: `POST /api/internal/reconcile/run` with the same HMAC signature as the jobs
-  endpoint (body `{}`); it is idempotent, so a late or doubled call is harmless.
+  `reconciliation.status: "stale"` (the jobs run writes the one alert; a database that never ran it is reported stale 25 hours after the reconciliation was installed). Hobby allows two cron jobs, one run a day each.
+  To run it by hand or from another scheduler: `POST /api/internal/reconcile/run` (body `{}`) with the HMAC signature
+  `hex(HMAC-SHA-256(JOBS_SIGNING_KEY, "/api/internal/reconcile/run\n<timestamp>.<body>"))` in `x-delulu-signature` and the
+  unix seconds in `x-delulu-timestamp`. Unlike the jobs endpoint the path is part of the signed string; like it, each
+  signature works once (a replay is refused), so use a new second for each call. The run itself is idempotent.
 - **Every 10 minutes (GitHub Actions, free)**: listing screening and the stuck-session watchdog need
   more than daily. GitHub → the repository → Settings → *Secrets and variables* → *Actions* → *New
   repository secret*: add `DELULU_APP_ORIGIN` (your https origin) and `DELULU_JOBS_SIGNING_KEY` (the
