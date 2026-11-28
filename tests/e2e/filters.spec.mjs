@@ -95,14 +95,14 @@ try {
     await expectShowing(items.length, items.length);
     const shops = new Set(items.map((p) => p.sellerName ?? "DeluluMart Originals"));
     if (shops.size > 1) {
-      const options = await page.getByLabel("Shop").locator("option").allTextContents();
+      const options = await page.getByRole("combobox", { name: "Shop" }).locator("option").allTextContents();
       assert.deepEqual(
         options.slice(1).sort(),
         [...shops].sort(),
         "the Shop select is not the shops in the results",
       );
     } else {
-      assert.equal(await page.getByLabel("Shop").count(), 0, "a Shop select with one shop");
+      assert.equal(await page.getByRole("combobox", { name: "Shop" }).count(), 0, "a Shop select with one shop");
     }
   });
 
@@ -150,7 +150,7 @@ try {
   });
 
   await step("Shop filters to one shop when there are several", async () => {
-    const select = page.getByLabel("Shop");
+    const select = page.getByRole("combobox", { name: "Shop" });
     if ((await select.count()) === 0) return; // one shop in this category: nothing to choose
     const name = (await select.locator("option").allTextContents())[1];
     await select.selectOption(name);
