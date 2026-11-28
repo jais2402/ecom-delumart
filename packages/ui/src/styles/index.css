@@ -75,6 +75,12 @@
     outline: 2px solid var(--dd-focus);
     outline-offset: 2px;
   }
+  /* Headings and regions that receive focus only so a screen reader announces them (tabindex -1)
+     are not controls: no outline on them. Every real control keeps the ring above. */
+  :is(h1, h2, h3, h4, h5, h6, main, section, [role="region"])[tabindex="-1"]:focus,
+  :is(h1, h2, h3, h4, h5, h6, main, section, [role="region"])[tabindex="-1"]:focus-visible {
+    outline: none;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
