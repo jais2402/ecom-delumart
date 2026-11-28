@@ -17,6 +17,7 @@ const SECTIONS = [
   "pricing",
   "shipping",
   "coupons",
+  "team",
   "appeals",
 ] as const;
 
@@ -66,6 +67,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
         { label: "Pricing", href: "/studio/pricing" },
         { label: "Shipping", href: "/studio/shipping" },
         { label: "Coupons", href: "/studio/coupons" },
+        { label: "Team", href: "/studio/team" },
         { label: "Appeals", href: "/studio/appeals" },
         { label: "Back to the shop", href: "/" },
       ]}

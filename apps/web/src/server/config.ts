@@ -121,6 +121,11 @@ export const SERVER_CONFIG = {
      * earnings.
      */
     studioReadActor: { scope: "studio.read.actor", by: "actor", limit: 30, windowSeconds: 60 },
+    /**
+     * Team commands per account (migration 0121): invitations, answers, removals, assignments, proposals
+     * and decisions. Invitations also have the database's own per-company daily limit.
+     */
+    teamActor: { scope: "team.write.actor", by: "actor", limit: 30, windowSeconds: 60 },
     /** Delulu Plus quotes and purchases per account (migration 0110; the payment attempt has its own limits). */
     membershipActor: { scope: "membership.write.actor", by: "actor", limit: 10, windowSeconds: 60 },
     /** The public Delulu Plus plan (price, period, delivery fees) per client address. */
