@@ -1,11 +1,17 @@
-import { Breadcrumbs, Heading, Text } from "@delulu/ui";
+import { Breadcrumbs, CategoryBanner } from "@delulu/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CATEGORIES } from "../../../data/seed-catalog";
 import { ShopShell } from "../../_components/ShopShell";
 import { toShopGridItem } from "../../_components/shop-items";
 import { loadCatalog } from "../../_lib/catalog-server";
+import { motifOfCategory } from "../../_lib/category-style";
+import { representativeOf } from "../../_lib/home-rails";
+import { photoSrcOf } from "../../_lib/product-photos";
 import { CategoryBrowser } from "./CategoryBrowser";
+
+/** Hue of the generated art when a category has no product to stand for it. */
+const FALLBACK_HUE = 265;
 
 export async function generateMetadata({
   params,
@@ -23,6 +29,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
   if (!found) notFound();
   const products = await loadCatalog(found.slug);
   const items = products.map(toShopGridItem);
+  // the category is pictured by a product with a photo when it has one, else by its first product
+  const stand =
+    representativeOf(
+      products.filter((product) => photoSrcOf(product) !== undefined),
+      found.slug,
+    ) ?? representativeOf(products, found.slug);
   const sellers = Object.fromEntries(
     products.flatMap((p) => (p.sellerKey && p.sellerKey !== "SEED" ? [[p.id, p.sellerKey]] : [])),
   );
@@ -30,17 +42,16 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
   return (
     <ShopShell>
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: found.name }]} />
-      <header className="mt-2 mb-6 rounded-lg bg-surface p-5 md:p-6">
-        <Heading level={1} size="xl">
-          {found.name}
-        </Heading>
-        <Text muted className="mt-1 max-w-reading">
-          {found.blurb}
-        </Text>
-        <Text size="sm" muted className="mt-2">
-          {items.length} {items.length === 1 ? "product" : "products"}
-        </Text>
-      </header>
+      <CategoryBanner
+        className="mt-2 mb-6"
+        name={found.name}
+        blurb={found.blurb}
+        count={items.length}
+        hue={stand?.templateId ?? FALLBACK_HUE}
+        seed={stand?.name ?? found.slug}
+        motif={motifOfCategory(found.slug)}
+        imageSrc={stand ? photoSrcOf(stand) : undefined}
+      />
       <CategoryBrowser items={items} sellers={sellers} />
     </ShopShell>
   );

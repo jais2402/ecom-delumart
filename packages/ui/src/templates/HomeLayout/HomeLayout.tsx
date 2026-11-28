@@ -2,16 +2,18 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
 export type HomeLayoutProps = Omit<ComponentPropsWithRef<"div">, "children"> & {
-  /** The row of tall promo cards. */
+  /** The wide hero carousel. */
   hero: ReactNode;
-  /** The compact promise row after the product rails. */
-  promises: ReactNode;
-  /** The "Shop by department" row of pictures. */
+  /** The row of category icons. */
   categories: ReactNode;
-  /** The product rails, in order. */
-  children: ReactNode;
-  /** The two half-width banners after the rails. */
+  /** A first product rail straight after the categories ("Today's hot picks"). Optional. */
+  hot?: ReactNode;
+  /** The promo bento. */
   promos: ReactNode;
+  /** The promise strip and the shop-name row. */
+  promises: ReactNode;
+  /** The product sections after the promises, in order ("Hand-picked for you", then the personal rails). */
+  children: ReactNode;
   /** The brand story panel. */
   story: ReactNode;
   steps: ReactNode;
@@ -21,10 +23,11 @@ export type HomeLayoutProps = Omit<ComponentPropsWithRef<"div">, "children"> & {
 /** The storefront home page's vertical rhythm. Slots only; no content of its own. */
 export function HomeLayout({
   hero,
-  promises,
   categories,
-  children,
+  hot,
   promos,
+  promises,
+  children,
   story,
   steps,
   creator,
@@ -35,9 +38,10 @@ export function HomeLayout({
     <div className={cn("flex flex-col gap-6 md:gap-8", className)} {...props}>
       {hero}
       {categories}
-      {children}
+      {hot}
+      {promos}
       {promises}
-      <div className="grid gap-4 md:grid-cols-2 md:gap-6">{promos}</div>
+      {children}
       {story}
       {steps}
       {creator}

@@ -1,5 +1,6 @@
 import type { ProductResponse } from "./api";
-import { featuredAcrossPrices } from "./catalog";
+import { featuredAcrossPrices, storeNameOf } from "./catalog";
+import { saleProducts } from "./deals";
 import { HOME_CONFIG } from "./home-config";
 import { parsePaise } from "./money";
 import { photoSrcOf } from "./product-photos";
@@ -127,4 +128,65 @@ export function lowestPriceOf(products: readonly ProductResponse[], slug: string
     if (lowest === undefined || price < lowest) lowest = price;
   }
   return lowest;
+}
+
+export interface HandPickedTab {
+  /** Stable key of the tab. */
+  key: string;
+  label: string;
+  products: readonly ProductResponse[];
+}
+
+/**
+ * The tabs of "Hand-picked for you", each a sort the catalogue really supports: the cheapest, the
+ * dearest, those with a reduced price, and those that can arrive by Zap. The catalogue has no sales
+ * counts, ratings or dates, so there are no "best seller" or "newest" tabs. Money is compared as
+ * bigint paise; a tab with nothing in it is left out.
+ */
+export function deriveHandPicked(products: readonly ProductResponse[]): HandPickedTab[] {
+  const { perTab } = HOME_CONFIG.handPicked;
+  const available = products.filter((product) => product.available);
+  const cheapest = [...available].sort(byPriceAscending);
+  const tabs: HandPickedTab[] = [
+    { key: "lowest", label: "Lowest prices", products: cheapest.slice(0, perTab) },
+    { key: "premium", label: "Premium picks", products: [...cheapest].reverse().slice(0, perTab) },
+    { key: "sale", label: "On sale", products: saleProducts(available).slice(0, perTab) },
+    {
+      key: "zap",
+      label: "Zap delivery",
+      products: available.filter((product) => product.zap).slice(0, perTab),
+    },
+  ];
+  return tabs.filter((tab) => tab.products.length > 0);
+}
+
+/** The products of "Today's hot picks": those with a real reduced price, biggest saving first (bigint paise). */
+export function deriveHotPicks(products: readonly ProductResponse[]): ProductResponse[] {
+  const saving = (product: ProductResponse): bigint =>
+    parsePaise(product.referencePricePaise ?? "0") - parsePaise(product.pricePaise);
+  return saleProducts(products)
+    .sort((a, b) => (saving(a) < saving(b) ? 1 : saving(a) > saving(b) ? -1 : 0))
+    .slice(0, HOME_CONFIG.hotPicks.count);
+}
+
+export interface TopShop {
+  name: string;
+  /** The shop's page; platform stock has none. */
+  handle: string | undefined;
+}
+
+/** The shops with the most available products, up to the configured count; ties keep catalogue order. */
+export function topShops(products: readonly ProductResponse[]): TopShop[] {
+  const shops = new Map<string, { handle: string | undefined; count: number }>();
+  for (const product of products) {
+    if (!product.available) continue;
+    const name = storeNameOf(product);
+    const entry = shops.get(name) ?? { handle: product.storeHandle ?? undefined, count: 0 };
+    entry.count += 1;
+    shops.set(name, entry);
+  }
+  return [...shops.entries()]
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, HOME_CONFIG.shops.count)
+    .map(([name, { handle }]) => ({ name, handle }));
 }

@@ -95,14 +95,40 @@ describe("ProductCard", () => {
     rerender(<ProductCard {...base} stock={{ state: "edition", number: 3, of: 10 }} />);
     expect(document.querySelector(".top-2.left-2")).toHaveTextContent("Edition #3 of 10");
   });
-  it("shows a round deal sticker with the saving only when a real reference price is above the price", () => {
+  it("shows a Sale tag, the struck-through Was price and the percentage saved only for a real reference price", () => {
     const { rerender } = render(<ProductCard {...base} />);
-    expect(screen.queryByTestId("deal-sticker")).toBeNull();
+    expect(screen.queryByTestId("sale-tag")).toBeNull();
+    expect(screen.queryByText(/% off|%/)).toBeNull();
     rerender(<ProductCard {...base} referencePricePaise={base.pricePaise} />);
-    expect(screen.queryByTestId("deal-sticker")).toBeNull();
+    expect(screen.queryByTestId("sale-tag")).toBeNull();
     rerender(<ProductCard {...base} referencePricePaise={base.pricePaise + 1_500_000n} />);
-    expect(screen.getByTestId("deal-sticker")).toHaveTextContent("₹15,000off");
-    expect(screen.getByTestId("deal-sticker")).toHaveClass("rounded-pill", "top-2", "right-2");
+    expect(screen.getByTestId("sale-tag")).toHaveTextContent("Sale");
+    expect(screen.getByTestId("sale-tag")).toHaveClass("bottom-2", "left-2");
+    expect(screen.getByText(/^75%/)).toBeInTheDocument();
+  });
+  it("draws the save heart on the picture's top-right, outside the product link, and it works", async () => {
+    const onSave = vi.fn();
+    render(
+      <ProductCard
+        {...base}
+        save={
+          <button type="button" aria-label="Save Monsoon in a Jar" onClick={onSave}>
+            heart
+          </button>
+        }
+      />,
+    );
+    const save = screen.getByRole("button", { name: "Save Monsoon in a Jar" });
+    expect(save.parentElement).toHaveClass("top-2", "right-2");
+    expect(screen.getByRole("link", { name: "Monsoon in a Jar" })).not.toContainElement(save);
+    await userEvent.click(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+  it("shows the store above the name", () => {
+    render(<ProductCard {...base} />);
+    const store = screen.getByText("Cloud Nine Emporium");
+    const name = screen.getByRole("heading", { name: "Monsoon in a Jar" });
+    expect(store.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
   it("puts the controls row after the price, reachable on their own and outside the link", async () => {
     const onSave = vi.fn();

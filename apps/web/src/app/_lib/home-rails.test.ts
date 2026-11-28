@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { ProductResponse } from "./api";
 import { HOME_CONFIG } from "./home-config";
-import { deriveHomeRails, deriveTopPicks, pickHeroProducts, TOP_PICKS_ALL } from "./home-rails";
+import {
+  deriveHandPicked,
+  deriveHomeRails,
+  deriveHotPicks,
+  deriveTopPicks,
+  pickHeroProducts,
+  TOP_PICKS_ALL,
+  topShops,
+} from "./home-rails";
 
 const product = (id: string, category: string, pricePaise: string, available = true): ProductResponse => ({
   id,
@@ -103,5 +111,60 @@ describe("representativeOf and lowestPriceOf", () => {
     expect(representativeOf(items, "a")?.id).toBe("one");
     expect(lowestPriceOf(items, "a")).toBe(9999n);
     expect(lowestPriceOf(items, "z")).toBeUndefined();
+  });
+});
+
+describe("deriveHandPicked, deriveHotPicks and topShops", () => {
+  const sale = (id: string, price: string, was: string, zap = false): ProductResponse => ({
+    ...product(id, "a", price),
+    referencePricePaise: was,
+    zap,
+  });
+  it("builds tabs only from sorts the catalogue has: cheapest, dearest, reduced, Zap; empty tabs are left out", () => {
+    const tabs = deriveHandPicked([
+      product("cheap", "a", "900"),
+      product("dear", "a", "1000000"),
+      product("gone", "a", "100", false),
+    ]);
+    expect(tabs.map((tab) => tab.key)).toEqual(["lowest", "premium"]);
+    expect(tabs[0]?.products[0]?.id).toBe("cheap");
+    expect(tabs[1]?.products[0]?.id).toBe("dear");
+  });
+  it("compares prices as bigint paise, not as text, and ignores unavailable products", () => {
+    const tabs = deriveHandPicked([
+      product("nine", "a", "9000000"),
+      product("ten", "a", "10000000"),
+      product("hidden", "a", "1", false),
+    ]);
+    expect(tabs[0]?.products.map((p) => p.id)).toEqual(["nine", "ten"]);
+  });
+  it("has an On sale tab and a Zap tab only when such products exist", () => {
+    const tabs = deriveHandPicked([sale("s", "500", "900", true), product("p", "a", "700")]);
+    expect(tabs.map((tab) => tab.key)).toEqual(["lowest", "premium", "sale", "zap"]);
+    expect(deriveHandPicked([]).length).toBe(0);
+  });
+  it("hot picks are real reductions, biggest saving first, and nothing without a reference price", () => {
+    expect(deriveHotPicks([product("p", "a", "500")])).toEqual([]);
+    const picks = deriveHotPicks([
+      sale("small", "900", "1000"),
+      sale("big", "100", "9000"),
+      product("p", "a", "5"),
+    ]);
+    expect(picks.map((p) => p.id)).toEqual(["big", "small"]);
+  });
+  it("lists the shops with the most available products, with a page only for creator shops", () => {
+    const withShop = (id: string, name: string | null, handle: string | null): ProductResponse => ({
+      ...product(id, "a", "100"),
+      sellerName: name,
+      storeHandle: handle,
+    });
+    const shops = topShops([
+      withShop("1", "Cloud Nine", "cloud-nine"),
+      withShop("2", null, null),
+      withShop("3", "Cloud Nine", "cloud-nine"),
+    ]);
+    expect(shops[0]).toEqual({ name: "Cloud Nine", handle: "cloud-nine" });
+    expect(shops).toHaveLength(2);
+    expect(shops[1]?.handle).toBeUndefined();
   });
 });

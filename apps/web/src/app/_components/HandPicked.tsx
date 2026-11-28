@@ -3,17 +3,17 @@
 import { ProductRail } from "@delulu/ui";
 import { useMemo, useState } from "react";
 import { useBlockedSellerKeys, withoutBlocked } from "../_lib/blocks-store";
-import { TOP_PICKS_ALL, type TopPicksTab } from "../_lib/home-rails";
+import type { HandPickedTab } from "../_lib/home-rails";
 import { toShopGridItem } from "./shop-items";
 
 /**
- * "Top picks": one rail whose tabs ("All" and the categories) switch between lists the page already
- * has. Nothing is fetched and the address does not change; "View all" appears for a category tab,
- * where a page lists that category. Products of shops the viewer blocked are left out.
+ * "Hand-picked for you": one rail whose tabs switch between sorts of the catalogue the page already
+ * has (cheapest, dearest, reduced, Zap). Nothing is fetched and the address does not change.
+ * Products of shops the viewer blocked are left out.
  */
-export function TopPicks({ tabs: initial }: { tabs: readonly TopPicksTab[] }) {
+export function HandPicked({ tabs: initial }: { tabs: readonly HandPickedTab[] }) {
   const blocked = useBlockedSellerKeys();
-  const [chosen, setChosen] = useState(TOP_PICKS_ALL);
+  const [chosen, setChosen] = useState("");
   const tabs = useMemo(
     () =>
       initial
@@ -26,13 +26,12 @@ export function TopPicks({ tabs: initial }: { tabs: readonly TopPicksTab[] }) {
   if (!tab) return null;
   return (
     <ProductRail
-      id="top-picks"
-      title="Top picks"
-      lead="Across the whole range."
+      id="hand-picked"
+      title="Hand-picked for you"
+      lead="Four ways through the whole range."
       items={items}
-      {...(tab.href ? { seeAll: { href: tab.href, label: "View all" } } : {})}
       filters={{
-        label: "Filter top picks by category",
+        label: "Choose how to sort hand-picked products",
         options: tabs.map(({ key, label }) => ({ key, label })),
         value: tab.key,
         onChange: setChosen,
