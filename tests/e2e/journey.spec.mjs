@@ -165,7 +165,7 @@ try {
     await page.goto(`/p/${product.id}`);
     await page.getByRole("heading", { level: 1, name: product.name }).waitFor();
     await page.getByText("Your balance:").waitFor();
-    await page.getByRole("link", { name: "Account" }).waitFor();
+    await page.getByRole("link", { name: "Account" }).first().waitFor();
     await noOverflow(page, "product (signed in)");
     await shot(page, "01-product");
   });
@@ -323,6 +323,7 @@ try {
 
   await step("sign out, then /account redirects to sign-in", async () => {
     await page.goto("/");
+    await page.getByRole("link", { name: "Account" }).first().click(); // opens the account menu
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.getByRole("link", { name: "Sign in" }).waitFor();
     await page.goto("/account");

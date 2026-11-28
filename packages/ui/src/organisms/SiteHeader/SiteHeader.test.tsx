@@ -37,13 +37,57 @@ describe("SiteHeader", () => {
     expect(screen.queryByText(/fictional money/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
   });
-  it("signed in: the Sign out button is keyboard reachable and calls back", async () => {
+  it("signed in: no Sign out icon in the band; Sign out lives in the account menu and calls back", async () => {
     const onSignOut = vi.fn();
-    render(<SiteHeader balancePaise={100n} cartCount={0} onSearch={() => {}} onSignOut={onSignOut} />);
-    const button = screen.getByRole("button", { name: "Sign out" });
-    button.focus();
+    render(
+      <SiteHeader
+        balancePaise={100n}
+        cartCount={0}
+        onSearch={() => {}}
+        accountMenu={{ username: "dreamer", links: [], onSignOut }}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    expect(screen.queryByText("dreamer")).not.toBeInTheDocument();
+    const account = screen.getByRole("link", { name: "Account" });
+    account.focus();
     await userEvent.keyboard("{Enter}");
+    expect(screen.getByText("dreamer")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+  it("the cart icon opens the mini cart when given one, and is still the link 'Cart, N items'", async () => {
+    render(
+      <SiteHeader
+        balancePaise={null}
+        cartCount={1}
+        onSearch={() => {}}
+        miniCart={{
+          lines: [],
+          totalPaise: null,
+          checkoutHref: "/cart",
+          shopHref: "/",
+          onRemove: () => {},
+        }}
+      />,
+    );
+    const cart = screen.getByRole("link", { name: "Cart, 1 item" });
+    expect(cart).toHaveAttribute("href", "/cart");
+    await userEvent.click(cart);
+    expect(screen.getByRole("dialog", { name: "Your cart" })).toBeInTheDocument();
+  });
+  it("shows a notice line in the suggestions list when given one", async () => {
+    render(
+      <SiteHeader
+        balancePaise={null}
+        cartCount={0}
+        onSearch={() => {}}
+        suggestions={[]}
+        suggestionsNotice="No products found for “xyz”"
+      />,
+    );
+    await userEvent.type(screen.getByRole("combobox", { name: "Search" }), "xyz");
+    expect(screen.getByText("No products found for “xyz”")).toBeInTheDocument();
   });
   it("shows the Departments and Services pills, the delivery pill and the Saved link only when given", () => {
     const { rerender } = render(<SiteHeader balancePaise={null} cartCount={0} onSearch={() => {}} />);

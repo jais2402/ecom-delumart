@@ -158,7 +158,7 @@ export function ProductCard({
           amountPaise={pricePaise}
           className={cn("text-2xl font-bold", reduced ? "text-accent" : "text-fg")}
         />
-        {reduced ? (
+        {reduced && referencePricePaise !== undefined ? (
           <span className="text-fg-muted">
             <span className="sr-only">Was </span>
             <Price

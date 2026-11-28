@@ -1,4 +1,4 @@
-import { Heart, LogOut, ShoppingCart, User } from "lucide-react";
+import { Heart, ShoppingCart, User } from "lucide-react";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { Icon } from "../../atoms/Icon";
 import { LogoMark } from "../../atoms/LogoMark";
@@ -9,7 +9,9 @@ import type { CategoryLink } from "../../molecules/CategoryThumb";
 import { DeliveryPill, type DeliveryPillProps } from "../../molecules/DeliveryPill";
 import { LinkMenu, type LinkMenuItem } from "../../molecules/LinkMenu";
 import { SearchBar, type SearchBarProps } from "../../molecules/SearchBar";
+import { AccountMenu, type AccountMenuProps } from "../AccountMenu";
 import { CategoryMenu } from "../CategoryMenu";
+import { MiniCart, type MiniCartProps } from "../MiniCart";
 
 export type SiteHeaderProps = Omit<ComponentPropsWithRef<"header">, "children"> & {
   /** The balance to show; null hides the chip (signed out, or not known yet). */
@@ -18,8 +20,16 @@ export type SiteHeaderProps = Omit<ComponentPropsWithRef<"header">, "children"> 
   balanceLoading?: boolean;
   /** Text of the account link: "Account" when signed in, "Sign in" otherwise. It is also the link's accessible name. */
   accountLabel?: string;
-  /** When set, a "Sign out" button is shown. */
-  onSignOut?: () => void;
+  /**
+   * Signed in: the account control is a person icon (named "Account") that opens a menu with the
+   * username, account links and "Sign out". Without it the control is a plain link.
+   */
+  accountMenu?: Pick<AccountMenuProps, "username" | "links" | "onSignOut">;
+  /**
+   * When given, the cart icon opens a "Your cart" panel (a sheet on phones) instead of only
+   * leading to the cart page; the icon is still a link named "Cart, N items".
+   */
+  miniCart?: Omit<MiniCartProps, "label" | "trigger" | "triggerClassName" | "cartHref">;
   cartCount: number;
   /** The cart's total as formatted text, shown under the cart icon when the browser already knows it. */
   cartTotalLabel?: string;
@@ -29,6 +39,7 @@ export type SiteHeaderProps = Omit<ComponentPropsWithRef<"header">, "children"> 
   searchAction?: string;
   /** Suggestions under the search field; see SearchBar. */
   suggestions?: SearchBarProps["suggestions"];
+  suggestionsNotice?: SearchBarProps["notice"];
   onQueryChange?: SearchBarProps["onQueryChange"];
   onSelectSuggestion?: SearchBarProps["onSelectSuggestion"];
   homeHref?: string;
@@ -63,7 +74,7 @@ function Lines({ top, bottom }: { top: string; bottom: string }): ReactNode {
 
 /**
  * One brand band with the logo, a delivery pill, a wide white pill search and two-line actions
- * (Saved / My items, Sign in / Account, the cart with its count and total), then a white
+ * (Saved / My items, Sign in / Account, the cart with its count and total; signed in, the account icon opens a menu and the cart icon a mini cart), then a white
  * sub-navigation row of pills (Departments, Services) and a few text links. Rows wrap so nothing
  * overflows at 320px; the sub-navigation scrolls sideways on phones. Sticky from 768px.
  */
@@ -71,13 +82,15 @@ export function SiteHeader({
   balancePaise,
   balanceLoading = false,
   accountLabel = "Account",
-  onSignOut,
+  accountMenu,
+  miniCart,
   cartCount,
   cartTotalLabel,
   onSearch,
   searchDefaultValue,
   searchAction,
   suggestions,
+  suggestionsNotice,
   onQueryChange,
   onSelectSuggestion,
   homeHref = "/",
@@ -99,6 +112,25 @@ export function SiteHeader({
       (quickLinks && quickLinks.length > 0) ||
       delivery,
   );
+  const cartLabel = `Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`;
+  const cartTrigger = (
+    <>
+      <span className="relative">
+        <Icon icon={ShoppingCart} />
+        <span
+          aria-hidden="true"
+          className="absolute -top-2 -right-3 min-w-5 rounded-pill bg-sun px-1 text-center text-xs font-bold text-fg-on-sun"
+        >
+          {cartCount}
+        </span>
+      </span>
+      {cartTotalLabel ? (
+        <span aria-hidden="true" className="hidden text-xs leading-tight md:block">
+          {cartTotalLabel}
+        </span>
+      ) : null}
+    </>
+  );
   return (
     <header className={cn("z-40 bg-surface text-fg md:sticky md:top-0", className)} {...props}>
       <div className="bg-band text-fg-on-band">
@@ -116,6 +148,7 @@ export function SiteHeader({
             {...(searchAction ? { action: searchAction, method: "get" } : {})}
             {...(searchDefaultValue !== undefined ? { defaultValue: searchDefaultValue } : {})}
             {...(suggestions ? { suggestions } : {})}
+            {...(suggestionsNotice ? { notice: suggestionsNotice } : {})}
             {...(onQueryChange ? { onQueryChange } : {})}
             {...(onSelectSuggestion ? { onSelectSuggestion } : {})}
             className="order-last min-w-0 max-md:basis-full md:order-none md:max-w-3xl md:flex-1 md:basis-0"
@@ -133,38 +166,27 @@ export function SiteHeader({
                   <Lines top="Saved" bottom="My items" />
                 </a>
               ) : null}
-              <a href={accountHref} className={cn(control, desktopOnly)} aria-label={accountLabel}>
-                <Icon icon={User} />
-                <Lines top={accountLabel === "Account" ? "Your" : accountLabel} bottom="Account" />
-              </a>
-              <a
-                href={cartHref}
-                className={cn(control, "flex-col gap-0 py-1")}
-                aria-label={`Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
-              >
-                <span className="relative">
-                  <Icon icon={ShoppingCart} />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-2 -right-3 min-w-5 rounded-pill bg-sun px-1 text-center text-xs font-bold text-fg-on-sun"
-                  >
-                    {cartCount}
-                  </span>
-                </span>
-                {cartTotalLabel ? (
-                  <span aria-hidden="true" className="hidden text-xs leading-tight md:block">
-                    {cartTotalLabel}
-                  </span>
-                ) : null}
-              </a>
-              {onSignOut ? (
-                <button type="button" onClick={onSignOut} className={control}>
-                  <Icon icon={LogOut} />
-                  <span className="sr-only min-[1440px]:not-sr-only min-[1440px]:whitespace-nowrap">
-                    Sign out
-                  </span>
-                </button>
-              ) : null}
+              {accountMenu ? (
+                <AccountMenu href={accountHref} triggerClassName={control} {...accountMenu} />
+              ) : (
+                <a href={accountHref} className={cn(control, desktopOnly)} aria-label={accountLabel}>
+                  <Icon icon={User} />
+                  <Lines top={accountLabel === "Account" ? "Your" : accountLabel} bottom="Account" />
+                </a>
+              )}
+              {miniCart ? (
+                <MiniCart
+                  {...miniCart}
+                  cartHref={cartHref}
+                  label={cartLabel}
+                  triggerClassName={cn(control, "flex-col gap-0 py-1")}
+                  trigger={cartTrigger}
+                />
+              ) : (
+                <a href={cartHref} className={cn(control, "flex-col gap-0 py-1")} aria-label={cartLabel}>
+                  {cartTrigger}
+                </a>
+              )}
             </nav>
           </div>
         </div>
