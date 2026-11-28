@@ -334,9 +334,7 @@ async function toBankStep(page, method) {
   await page.getByRole('button', { name: 'Buy now' }).click();
   await page.waitForURL(/\/checkout\//);
   await page.getByRole('radio', { name: /Standard/ }).check();
-  await page.getByRole('button', { name: 'Continue to payment' }).click();
   await page.getByRole('radio', { name: method === 'netBanking' ? /Net banking/ : /DeluluPay ID/ }).check();
-  await page.getByRole('button', { name: 'Review your order' }).click();
   await page.getByRole('button', { name: 'Pay now' }).click();
   if (method === 'netBanking') {
     await page.getByRole('form', { name: 'Delulu Bank SecureCheck' }).waitFor();
