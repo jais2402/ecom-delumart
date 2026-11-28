@@ -290,6 +290,8 @@ try {
       .first()
       .waitFor();
     const summary = page.getByRole("region", { name: "Order summary" });
+    // on a phone the summary's details fold behind a bar that shows the total
+    await summary.getByRole("button", { name: /Order summary/ }).click();
     await summary.getByText("Total", { exact: true }).waitFor();
     const items = summary.getByRole("region", { name: "Items" });
     for (const p of products.slice(0, 2)) await items.getByText(p.name).first().waitFor();

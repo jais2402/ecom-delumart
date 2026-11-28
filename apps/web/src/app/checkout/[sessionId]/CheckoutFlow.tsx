@@ -118,8 +118,11 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
   // the photo and art of a single product; a cart checkout carries its items' pictures in the context
   const { products } = useProducts(ctx && !ctx.cart && ctx.productId ? [ctx.productId] : []);
 
+  // the newest context, so a late answer (another speed's quote) never rolls back what the player chose meanwhile
+  const ctxRef = useRef<CheckoutContext | null>(null);
   const update = useCallback(
     (next: CheckoutContext) => {
+      ctxRef.current = next;
       setCtx(next);
       saveCheckoutContext(sessionId, next);
     },
@@ -127,7 +130,9 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
   );
 
   useEffect(() => {
-    setCtx(loadCheckoutContext(sessionId));
+    const stored = loadCheckoutContext(sessionId);
+    ctxRef.current = stored;
+    setCtx(stored);
     setLoaded(true);
   }, [sessionId]);
 
@@ -138,19 +143,20 @@ export function CheckoutFlow({ sessionId }: { sessionId: string }) {
     alternativesAsked.current = true;
     const current = ctx;
     void (async () => {
-      let latest = current;
       for (const speed of ALTERNATIVES) {
-        if (latest.quotes[speed]) continue;
+        if (current.quotes[speed]) continue;
         try {
           const quote = await requestQuote(
-            latest.productId,
-            latest.sellerId,
+            current.productId,
+            current.sellerId,
             speed,
             newIdempotencyKey(),
-            latest.couponCode,
+            current.couponCode,
           );
-          latest = { ...latest, quotes: { ...latest.quotes, [speed]: quote } };
-          update(latest);
+          const now = ctxRef.current;
+          // re-quoted meanwhile (coupon or new price): this answer belongs to an old session
+          if (!now || now.quotes[current.speed]?.id !== current.quotes[current.speed]?.id) return;
+          update({ ...now, quotes: { ...now.quotes, [speed]: quote } });
         } catch {
           setUnavailable((set) => new Set(set).add(speed));
         }
