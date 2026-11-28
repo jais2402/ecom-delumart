@@ -15,7 +15,10 @@ export function SaveToggle({
   name,
   className,
   round = false,
+  plain = false,
 }: {
+  /** No border or background: a bare heart, for the product card's action row. */
+  plain?: boolean;
   productId: string;
   name: string;
   className?: string;
@@ -55,6 +58,7 @@ export function SaveToggle({
         productName={name}
         saved={saved}
         {...(round ? { className: "rounded-pill shadow-raised" } : {})}
+        {...(plain ? { className: "border-0 bg-transparent" } : {})}
         disabled={
           session.status === "loading" ||
           (signedIn && (saves.status === "idle" || saves.status === "loading"))

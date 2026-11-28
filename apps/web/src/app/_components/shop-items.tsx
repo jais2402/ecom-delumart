@@ -4,21 +4,23 @@ import { toGridItem } from "../_lib/catalog";
 import { AddToCartButton } from "./AddToCartButton";
 import { SaveToggle } from "./SaveToggle";
 
-/** A catalog card with its small "+ Add" pill under the picture and the save heart on the picture's corner. */
+/** A catalog card with a square add-to-cart button and the plain save heart in one row under the price. */
 export function toShopGridItem(product: ProductResponse): ProductGridItem {
   return {
     ...toGridItem(product),
     actions: (
-      <AddToCartButton
-        productId={product.id}
-        name={product.name}
-        available={product.available}
-        appearance="filled"
-        size="md"
-        quietHint
-        compact
-      />
+      <>
+        <AddToCartButton
+          productId={product.id}
+          name={product.name}
+          available={product.available}
+          appearance="filled"
+          size="md"
+          quietHint
+          compact
+        />
+        <SaveToggle productId={product.id} name={product.name} plain />
+      </>
     ),
-    overlay: <SaveToggle productId={product.id} name={product.name} round />,
   };
 }

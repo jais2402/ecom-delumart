@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, CheckIcon, cn, Icon, PlusIcon, Text } from "@delulu/ui";
+import { Button, CartIcon, CheckIcon, cn, Icon, Text } from "@delulu/ui";
 import { useId, useState } from "react";
 import { trackClient } from "../_lib/analytics";
 import { useCart } from "../_lib/cart-store";
@@ -17,7 +17,7 @@ interface Props {
    * and of every product card.
    */
   appearance?: "outline" | "filled";
-  /** A small pill ("+ Add") that fits its text, for product cards. The accessible name is still "Add to cart: <product>". */
+  /** A square filled icon button (cart glyph) for product cards. The accessible name is still "Add to cart: <product>". */
   compact?: boolean;
   /** Keep the "Not available right now." line for screen readers only (on cards, where the picture already says sold out). */
   quietHint?: boolean;
@@ -68,7 +68,7 @@ export function AddToCartButton({
     variant: appearance === "outline" ? ("secondary" as const) : ("cta" as const),
     size,
   };
-  const shape = compact ? "" : "w-full";
+  const shape = compact ? "size-11 min-w-touch rounded-md px-0" : "w-full";
   const live = (
     <span role="status" aria-live="polite" className="sr-only">
       {announce}
@@ -77,9 +77,8 @@ export function AddToCartButton({
   const nameHint = <span className="sr-only">: {name}</span>;
   const addLabel = compact ? (
     <>
-      <Icon icon={PlusIcon} size={16} />
-      <span>Add</span>
-      <span className="sr-only"> to cart</span>
+      <Icon icon={CartIcon} size={20} />
+      <span className="sr-only">Add to cart</span>
     </>
   ) : (
     "Add to cart"
@@ -90,7 +89,14 @@ export function AddToCartButton({
     return (
       <div className={wrap}>
         <Button variant="secondary" size={look.size} disabled className={shape}>
-          In your collection
+          {compact ? (
+            <>
+              <Icon icon={CheckIcon} size={20} />
+              <span className="sr-only">In your collection</span>
+            </>
+          ) : (
+            "In your collection"
+          )}
           {nameHint}
         </Button>
         {live}
@@ -117,7 +123,7 @@ export function AddToCartButton({
         <Button asChild variant="secondary" size={look.size} className={cn(shape, "motion-safe:animate-pop")}>
           <a href="/cart">
             <Icon icon={CheckIcon} size={16} />
-            In cart
+            {compact ? <span className="sr-only">In cart</span> : "In cart"}
             {nameHint}
             <span className="sr-only"> View cart</span>
           </a>

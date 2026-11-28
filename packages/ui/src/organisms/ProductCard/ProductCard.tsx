@@ -1,4 +1,5 @@
-import { Zap } from "lucide-react";
+import { formatInrCompact } from "@delulu/core";
+import { Truck, Zap } from "lucide-react";
 import { type ComponentPropsWithRef, type ReactNode, useId } from "react";
 import { Heading, type HeadingLevel } from "../../atoms/Heading";
 import { Icon } from "../../atoms/Icon";
@@ -23,7 +24,7 @@ export type ProductCardProps = Omit<ComponentPropsWithRef<"article">, "children"
   /** Description of the imagined product photo. */
   imageAlt?: string;
   pricePaise: bigint;
-  /** The usual price, shown struck through with "Was" text for screen readers. Never invented; the current price turns green only when this is given. */
+  /** The usual price, shown struck through with "Was" text for screen readers. Never invented; the sale sticker and sale-coloured price appear only when it is above the current price. */
   referencePricePaise?: bigint;
   storeName: string;
   stock?: StockState;
@@ -31,17 +32,21 @@ export type ProductCardProps = Omit<ComponentPropsWithRef<"article">, "children"
   /** Semantic level of the product name; pick the level below the surrounding heading. */
   headingLevel?: HeadingLevel;
   /**
-   * The control under the picture, e.g. an "Add to cart" pill. It sits above the card's stretched
-   * link, so it stays clickable and keyboard reachable on its own.
+   * The controls in the row under the price: a square add-to-cart button and a plain save heart.
+   * They sit above the card's stretched link, so each stays clickable and keyboard reachable.
    */
   actions?: ReactNode;
+  /**
+   * The delivery line with a truck icon. `standardArrival` is the configured arrival time for
+   * standard delivery; `zapReady`, given only for Zap-eligible products, replaces it. Nothing is
+   * drawn without this prop.
+   */
+  delivery?: { standardArrival: string; zapReady?: string };
   /** Room for a rating summary under the name. Nothing is drawn when absent; there is no rating data yet. */
   rating?: ReactNode;
-  /** A small control on the picture's top-right corner, e.g. the save heart. Same stacking as `actions`. */
-  overlay?: ReactNode;
 };
 
-/** The words of the tag on the picture: a state the data has, or nothing. Zap eligibility is the fallback. */
+/** The words of the tag on the picture: a state the data has, or nothing. Zap eligibility is the fallback when no delivery line says it. */
 function tagOf(stock: StockState | undefined, zapEligible: boolean): ReactNode {
   if (stock?.state === "sold-out") return "Sold out";
   if (stock?.state === "low") return `Only ${stock.count} left`;
@@ -79,7 +84,7 @@ export function ProductCard({
   zapEligible = false,
   headingLevel = 3,
   actions,
-  overlay,
+  delivery,
   rating,
   className,
   ...props
@@ -88,8 +93,12 @@ export function ProductCard({
   const nameId = `${uid}-name`;
   const priceId = `${uid}-price`;
   const sellerId = `${uid}-seller`;
-  const tag = tagOf(stock, zapEligible);
-  const reduced = referencePricePaise !== undefined;
+  const tag = tagOf(stock, zapEligible && !delivery);
+  const saving =
+    referencePricePaise !== undefined && referencePricePaise > pricePaise
+      ? referencePricePaise - pricePaise
+      : undefined;
+  const reduced = saving !== undefined;
   return (
     <article
       className={cn(
@@ -98,7 +107,7 @@ export function ProductCard({
       )}
       {...props}
     >
-      <div className="relative">
+      <div className="relative overflow-hidden rounded-lg bg-surface-raised">
         <ProductPicture
           imageSrc={imageSrc}
           hue={hue}
@@ -112,24 +121,17 @@ export function ProductCard({
             {tag}
           </p>
         ) : null}
-        {overlay ? <div className="absolute top-1 right-1 z-10">{overlay}</div> : null}
-      </div>
-      {actions ? <div className="relative z-10 flex flex-col items-start">{actions}</div> : null}
-      <p id={priceId} className="flex flex-wrap items-baseline gap-x-2">
-        <Price
-          amountPaise={pricePaise}
-          className={cn("text-xl font-bold", reduced ? "text-success" : "text-fg")}
-        />
-        {reduced ? (
-          <span className="text-fg-muted">
-            <span className="sr-only">Was </span>
-            <Price
-              amountPaise={referencePricePaise}
-              className="text-sm font-normal text-fg-muted line-through"
-            />
-          </span>
+        {saving !== undefined ? (
+          <p
+            aria-hidden="true"
+            data-testid="deal-sticker"
+            className="pointer-events-none absolute top-2 right-2 flex size-14 flex-col items-center justify-center rounded-pill bg-accent text-center font-body text-xs leading-tight font-bold text-fg-on-accent"
+          >
+            <span>{formatInrCompact(saving)}</span>
+            <span>off</span>
+          </p>
         ) : null}
-      </p>
+      </div>
       <Heading
         level={headingLevel}
         size="sm"
@@ -145,12 +147,41 @@ export function ProductCard({
           {name}
         </a>
       </Heading>
-      {hook ? <p className="line-clamp-1 text-sm text-fg-muted">{hook}</p> : null}
-      {rating ? <div className="text-sm">{rating}</div> : null}
       <p id={sellerId} className="truncate text-sm text-fg-muted">
         <span className="sr-only">Sold by </span>
         {storeName}
       </p>
+      {hook ? <p className="line-clamp-1 text-sm text-fg-muted">{hook}</p> : null}
+      {rating ? <div className="text-sm">{rating}</div> : null}
+      <p id={priceId} className="flex flex-col">
+        <Price
+          amountPaise={pricePaise}
+          className={cn("text-2xl font-bold", reduced ? "text-accent" : "text-fg")}
+        />
+        {reduced ? (
+          <span className="text-fg-muted">
+            <span className="sr-only">Was </span>
+            <Price
+              amountPaise={referencePricePaise}
+              className="text-sm font-normal text-fg-muted line-through"
+            />
+          </span>
+        ) : null}
+      </p>
+      {actions ? <div className="relative z-10 flex items-center gap-2">{actions}</div> : null}
+      {delivery ? (
+        <div className="flex items-start gap-2 text-sm text-fg">
+          <Icon icon={Truck} size={18} className="mt-0.5 shrink-0" />
+          {delivery.zapReady ? (
+            <p className="font-bold">{delivery.zapReady}</p>
+          ) : (
+            <p>
+              Standard delivery
+              <span className="block font-bold">{delivery.standardArrival}</span>
+            </p>
+          )}
+        </div>
+      ) : null}
     </article>
   );
 }

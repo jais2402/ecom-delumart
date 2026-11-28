@@ -40,14 +40,14 @@ describe("ProductCard", () => {
     await userEvent.click(button);
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
-  it("keeps the price navy and bold; it turns green with a struck-through Was price only for a real reduction", () => {
+  it("keeps the price near-black and bold; it takes the sale colour with a struck-through Was price only for a real reduction", () => {
     const { rerender } = render(<ProductCard {...base} />);
     expect(screen.queryByText(/Was/)).not.toBeInTheDocument();
-    expect(document.querySelector(".text-success")).toBeNull();
+    expect(document.querySelector(".text-accent")).toBeNull();
     rerender(<ProductCard {...base} referencePricePaise={base.pricePaise + 100_000n} />);
     expect(screen.getByText(/Was/)).toBeInTheDocument();
     expect(document.querySelector(".line-through")).not.toBeNull();
-    expect(document.querySelector(".text-success")).not.toBeNull();
+    expect(document.querySelector(".text-accent")).not.toBeNull();
   });
   it("shows the seller in small grey text, with no tint, border or chip", () => {
     const { container } = render(<ProductCard {...base} />);
@@ -95,36 +95,59 @@ describe("ProductCard", () => {
     rerender(<ProductCard {...base} stock={{ state: "edition", number: 3, of: 10 }} />);
     expect(document.querySelector(".top-2.left-2")).toHaveTextContent("Edition #3 of 10");
   });
-  it("shows an overlay control on the picture's top-right, reachable on its own and not inside the link", async () => {
+  it("shows a round deal sticker with the saving only when a real reference price is above the price", () => {
+    const { rerender } = render(<ProductCard {...base} />);
+    expect(screen.queryByTestId("deal-sticker")).toBeNull();
+    rerender(<ProductCard {...base} referencePricePaise={base.pricePaise} />);
+    expect(screen.queryByTestId("deal-sticker")).toBeNull();
+    rerender(<ProductCard {...base} referencePricePaise={base.pricePaise + 1_500_000n} />);
+    expect(screen.getByTestId("deal-sticker")).toHaveTextContent("₹15,000off");
+    expect(screen.getByTestId("deal-sticker")).toHaveClass("rounded-pill", "top-2", "right-2");
+  });
+  it("puts the controls row after the price, reachable on their own and outside the link", async () => {
     const onSave = vi.fn();
     render(
       <ProductCard
         {...base}
-        overlay={
-          <button type="button" aria-label="Save Monsoon in a Jar" onClick={onSave}>
-            heart
-          </button>
+        actions={
+          <>
+            <button type="button">Add to cart</button>
+            <button type="button" aria-label="Save Monsoon in a Jar" onClick={onSave}>
+              heart
+            </button>
+          </>
         }
-        actions={<button type="button">Add to cart</button>}
       />,
     );
     const save = screen.getByRole("button", { name: "Save Monsoon in a Jar" });
-    expect(save.parentElement).toHaveClass("top-1", "right-1", "z-10");
     expect(screen.getByRole("link", { name: "Monsoon in a Jar" })).not.toContainElement(save);
-    // tab order follows the card top to bottom: the heart, the action pill, then the name link
-    await userEvent.tab();
-    expect(save).toHaveFocus();
-    await userEvent.tab();
-    expect(screen.getByRole("button", { name: "Add to cart" })).toHaveFocus();
+    const price = screen.getByText("₹4,999").closest("p");
+    const add = screen.getByRole("button", { name: "Add to cart" });
+    expect(price?.compareDocumentPosition(add)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await userEvent.tab();
     expect(screen.getByRole("link", { name: "Monsoon in a Jar" })).toHaveFocus();
+    await userEvent.tab();
+    expect(add).toHaveFocus();
+    await userEvent.tab();
+    expect(save).toHaveFocus();
     await userEvent.click(save);
     expect(onSave).toHaveBeenCalledTimes(1);
   });
-  it("puts the action between the picture and the price", () => {
-    render(<ProductCard {...base} actions={<button type="button">Add to cart</button>} />);
-    const button = screen.getByRole("button", { name: "Add to cart" });
-    const price = screen.getByText("₹4,999").closest("p");
-    expect(button.compareDocumentPosition(price as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it("draws a delivery line only when given one: standard arrival, or the Zap line instead", () => {
+    const { rerender } = render(<ProductCard {...base} />);
+    expect(screen.queryByText(/Standard delivery/)).not.toBeInTheDocument();
+    rerender(<ProductCard {...base} delivery={{ standardArrival: "Arrives in about 24 hours" }} />);
+    expect(screen.getByText(/Standard delivery/)).toBeInTheDocument();
+    expect(screen.getByText("Arrives in about 24 hours")).toHaveClass("font-bold");
+    rerender(
+      <ProductCard
+        {...base}
+        zapEligible
+        delivery={{ standardArrival: "Arrives in about 24 hours", zapReady: "Zap: ready in about 10 min" }}
+      />,
+    );
+    expect(screen.getByText("Zap: ready in about 10 min")).toHaveClass("font-bold");
+    expect(screen.queryByText(/Standard delivery/)).not.toBeInTheDocument();
+    expect(document.querySelector(".top-2.left-2")).toBeNull();
   });
 });
