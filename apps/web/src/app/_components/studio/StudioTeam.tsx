@@ -110,7 +110,7 @@ export function StudioTeam() {
         }
         confirmLabel={confirm?.kind === "remove" ? "Remove" : "Withdraw"}
         danger={confirm?.kind === "remove"}
-        busy={busy !== null && busy.startsWith(confirm?.kind ?? "-")}
+        busy={busy?.startsWith(confirm?.kind ?? "-") === true}
         onConfirm={() => {
           if (!confirm) return;
           const { kind, memberId, handle: who } = confirm;

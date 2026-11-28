@@ -122,7 +122,7 @@ export function TeamPanel() {
                   </span>
                   <span className="flex flex-wrap gap-2">
                     <Button
-                      loading={busy === i.inviteId + "true"}
+                      loading={busy === `${i.inviteId}true`}
                       aria-label={`Accept the invitation from ${i.storeName}`}
                       onClick={() => void respond(i.inviteId, true)}
                     >
