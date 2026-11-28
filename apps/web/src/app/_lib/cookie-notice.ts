@@ -7,7 +7,7 @@ export const NOTICE_KEY = "dm.notice.cookies.v1";
 export const NOTICE_HREF = "/legal/privacy#cookies";
 
 /** Flow and operator pages where the notice stays out of the way; it shows on the next page instead. */
-const QUIET_ON = ["/checkout", "/onboarding", "/console", "/studio", "/workspace"] as const;
+const QUIET_ON = ["/sign-in", "/checkout", "/onboarding", "/console", "/studio", "/workspace"] as const;
 
 export function noticeHiddenOn(pathname: string): boolean {
   return QUIET_ON.some((base) => pathname === base || pathname.startsWith(`${base}/`));

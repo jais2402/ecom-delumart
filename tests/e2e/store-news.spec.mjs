@@ -209,7 +209,10 @@ try {
       const form = admin.getByRole("form", { name: "Publish store news" });
       await form.getByLabel(/^Announcement/).fill(NEWS);
       await form.getByRole("button", { name: "Propose store news" }).click();
-      await admin.getByText(/Proposed: publish the store news/).waitFor();
+      await admin
+        .getByText(/Proposed: publish the store news/)
+        .last()
+        .waitFor();
       await admin.getByRole("heading", { level: 2, name: "Waiting" }).waitFor();
       await admin.getByText(/Applies in 2[34] h/).waitFor();
       await shot(admin, "store-news-02-waiting");
@@ -233,7 +236,10 @@ try {
       await form.getByLabel(/^Link/).fill("/deals");
       await form.getByLabel(/^Reason/).fill(REASON);
       await form.getByRole("button", { name: "Propose store news" }).click();
-      await admin.getByText(/Proposed: publish the store news/).waitFor();
+      await admin
+        .getByText(/Proposed: publish the store news/)
+        .last()
+        .waitFor();
       expedite();
       const pub = await call(visitor, "GET", "/api/v1/announcements");
       assert.deepEqual(pub.body.news, { text: NEWS, link: "/deals" });

@@ -17,21 +17,36 @@ export function CookieNotice() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
   useEffect(() => setVisible(!isNoticeDismissed()), []);
-  if (!visible || noticeHiddenOn(pathname)) return null;
+  const shown = visible && !noticeHiddenOn(pathname);
+  // the bar is fixed to the bottom: a spacer of its height at the end of the page keeps the last
+  // content (a footer link, a short page's only button) reachable above it
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (!shown) return;
+    const bar = document.querySelector<HTMLElement>("[data-notice-bar]");
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setHeight(bar.getBoundingClientRect().height));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [shown]);
+  if (!shown) return null;
   return (
-    <NoticeBar
-      label="Cookies and storage"
-      dismissLabel="Got it"
-      onDismiss={() => {
-        dismissNotice();
-        setVisible(false);
-      }}
-    >
-      <p>
-        DeluluMart only uses what is needed to sign you in, keep your cart and keep the site secure, plus
-        privacy-first statistics with no personal data. Do Not Track or Global Privacy Control in your browser
-        switches the statistics off. <a href={NOTICE_HREF}>Cookies and storage in detail</a>
-      </p>
-    </NoticeBar>
+    <>
+      <div aria-hidden="true" style={{ height }} />
+      <NoticeBar
+        label="Cookies and storage"
+        dismissLabel="Got it"
+        onDismiss={() => {
+          dismissNotice();
+          setVisible(false);
+        }}
+      >
+        <p>
+          DeluluMart only uses what is needed to sign you in, keep your cart and keep the site secure, plus
+          privacy-first statistics with no personal data. Do Not Track or Global Privacy Control in your
+          browser switches the statistics off. <a href={NOTICE_HREF}>Cookies and storage in detail</a>
+        </p>
+      </NoticeBar>
+    </>
   );
 }

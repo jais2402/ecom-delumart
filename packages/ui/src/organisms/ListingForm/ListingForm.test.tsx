@@ -127,7 +127,7 @@ describe("ListingForm", () => {
     expect(screen.queryByRole("button", { name: "Save draft" })).not.toBeInTheDocument();
   });
 
-  it("wave 2: a category with sub-categories asks for one (labelled, required); a new category clears the pick", async () => {
+  it("wave 2: a category with sub-categories asks for one (labelled, required); a new category starts on its default (listed last)", async () => {
     const withSubs = [
       {
         slug: "impossible-tech",
@@ -151,7 +151,7 @@ describe("ListingForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ subCategory: "smart-home" }));
     await userEvent.selectOptions(screen.getByLabelText(/^Category/), "absurd-luxury");
-    expect(screen.getByLabelText(/^Sub-category/)).toHaveValue("");
+    expect(screen.getByLabelText(/^Sub-category/)).toHaveValue("finery");
     expect(screen.queryByRole("option", { name: "Smart Home" })).not.toBeInTheDocument();
   });
 

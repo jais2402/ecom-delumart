@@ -283,7 +283,7 @@ try {
     );
     const faqPage = data.find((d) => d["@type"] === "FAQPage");
     assert.ok(faqPage, "no FAQPage data");
-    const visible = await page.locator("button[aria-expanded] > span").allInnerTexts();
+    const visible = await page.locator(":is(h2, h3, h4) > button[aria-expanded] > span").allInnerTexts();
     assert.deepEqual(
       faqPage.mainEntity.map((q) => q.name),
       visible,

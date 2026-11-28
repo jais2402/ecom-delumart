@@ -251,9 +251,11 @@ export function ListingForm({
               value={values.category}
               disabled={!editable("category")}
               onChange={(e) => {
-                // a sub-category belongs to one category: a new category needs a new pick
+                // a sub-category belongs to one category: a new category starts on its "More …"
+                // default (listed last), which the seller can change
+                const subs = categories.find((c) => c.slug === e.target.value)?.subCategories ?? [];
                 setEdited((current) => ({ ...current, category: true, subCategory: true }));
-                onChange({ ...values, category: e.target.value, subCategory: "" });
+                onChange({ ...values, category: e.target.value, subCategory: subs.at(-1)?.slug ?? "" });
               }}
             >
               <option value="">Choose a category</option>
