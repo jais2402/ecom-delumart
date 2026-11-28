@@ -4,7 +4,7 @@ import {
   Alert,
   Button,
   EmptyState,
-  Heading,
+  Panel,
   ShopHeader,
   ShopIdentityForm,
   type ShopIdentityValues,
@@ -38,34 +38,40 @@ export function ShopHome() {
 
   if (!ok || loaded.status === "loading") {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
         <PageHeading>Your shop</PageHeading>
-        <LoadingBlock label="Loading your shop" />
+        <Panel>
+          <LoadingBlock label="Loading your shop" />
+        </Panel>
       </div>
     );
   }
   if (loaded.status === "error") {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
         <PageHeading>Your shop</PageHeading>
-        <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        <Panel>
+          <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        </Panel>
       </div>
     );
   }
   const company = edited ?? loaded.data.company;
   if (!company) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
         <PageHeading>Your shop</PageHeading>
-        <EmptyState
-          title="You have not registered a shop yet"
-          description="Registering takes a handle, a name and a one-time setup fee of fictional money."
-          action={
-            <Button asChild>
-              <a href="/sell/register">Register a shop</a>
-            </Button>
-          }
-        />
+        <Panel>
+          <EmptyState
+            title="You have not registered a shop yet"
+            description="Registering takes a handle, a name and a one-time setup fee of fictional money."
+            action={
+              <Button asChild>
+                <a href="/sell/register">Register a shop</a>
+              </Button>
+            }
+          />
+        </Panel>
       </div>
     );
   }
@@ -96,56 +102,48 @@ export function ShopHome() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <ShopHeader
-        displayName={company.displayName}
-        handle={company.handle}
-        description={company.description}
-        tier={company.tier}
-      >
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="secondary">
-            <a href={`/store/${company.handle}`}>View public page</a>
-          </Button>
-          <Button asChild>
-            <a href={LISTING_HREF}>Create a listing</a>
-          </Button>
-        </div>
-      </ShopHeader>
+    <div className="flex flex-col gap-4">
+      <Panel aria-label="Shop">
+        <ShopHeader
+          displayName={company.displayName}
+          handle={company.handle}
+          description={company.description}
+          tier={company.tier}
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="secondary">
+              <a href={`/store/${company.handle}`}>View public page</a>
+            </Button>
+            <Button asChild>
+              <a href={LISTING_HREF}>Create a listing</a>
+            </Button>
+          </div>
+        </ShopHeader>
+      </Panel>
 
-      <section
-        aria-labelledby="warehouse"
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <Heading level={2} size="sm" id="warehouse">
-          Warehouse
-        </Heading>
-        {starter ? (
-          <WarehouseUsage used={starter.used} capacity={starter.capacity} />
-        ) : (
-          <Text muted>Your starter warehouse is being set up.</Text>
-        )}
-        <Text size="sm" muted>
-          {company.warehouses.count} {company.warehouses.count === 1 ? "warehouse" : "warehouses"} ·{" "}
-          {company.warehouses.used} of {company.warehouses.capacity} spaces used in total
-        </Text>
-      </section>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel id="warehouse" title="Warehouse">
+          {starter ? (
+            <WarehouseUsage used={starter.used} capacity={starter.capacity} />
+          ) : (
+            <Text muted>Your starter warehouse is being set up.</Text>
+          )}
+          <Text size="sm" muted>
+            {company.warehouses.count} {company.warehouses.count === 1 ? "warehouse" : "warehouses"} ·{" "}
+            {company.warehouses.used} of {company.warehouses.capacity} spaces used in total
+          </Text>
+        </Panel>
 
-      <section aria-labelledby="sales" className="flex flex-col gap-3">
-        <Heading level={2} size="sm" id="sales">
-          Sales
-        </Heading>
-        <EmptyState
-          title="No player purchases yet."
-          description="Create a listing to start selling."
-          headingLevel={3}
-        />
-      </section>
+        <Panel id="sales" title="Sales">
+          <EmptyState
+            title="No player purchases yet."
+            description="Create a listing to start selling."
+            headingLevel={3}
+          />
+        </Panel>
+      </div>
 
-      <section aria-labelledby="edit-shop" className="flex flex-col gap-3">
-        <Heading level={2} size="sm" id="edit-shop">
-          Edit your shop
-        </Heading>
+      <Panel id="edit-shop" title="Edit your shop">
         {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
         <ShopIdentityForm
           initial={{
@@ -160,7 +158,7 @@ export function ShopHome() {
           submitLabel="Save changes"
           onSubmit={(values) => void save(values)}
         />
-      </section>
+      </Panel>
     </div>
   );
 }

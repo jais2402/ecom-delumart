@@ -1,13 +1,13 @@
 "use client";
 
-import { Alert, Badge, Button, DataTable, Price, SourceBadge } from "@delulu/ui";
+import { Alert, Badge, Button, DataTable, Panel, Price, SourceBadge, TableSkeleton } from "@delulu/ui";
 import { useCallback, useEffect, useState } from "react";
 import { api, describeError } from "../../_lib/api";
 import { ANONYMOUS_BUYER, type MerchantOrder, type MerchantOrdersPage } from "../../_lib/merchant";
 import { parsePaise } from "../../_lib/money";
 import { deliveryStatus, formatWhen } from "../../_lib/orders";
 import { SPEED_COPY } from "../../_lib/speeds";
-import { ErrorBlock, LoadingBlock } from "../LoadState";
+import { ErrorBlock } from "../LoadState";
 import { PortalTitle } from "./PortalTitle";
 
 const PAGE_SIZE = 10;
@@ -60,10 +60,14 @@ export function StudioOrders() {
   return (
     <div className="flex flex-col gap-4">
       <PortalTitle>Orders</PortalTitle>
-      {state.status === "loading" ? <LoadingBlock rows={4} label="Loading your orders" /> : null}
-      {state.status === "error" ? <ErrorBlock message={state.message} onRetry={retry} /> : null}
+      {state.status === "loading" ? <TableSkeleton label="Loading your orders" rows={6} columns={7} /> : null}
+      {state.status === "error" ? (
+        <Panel>
+          <ErrorBlock message={state.message} onRetry={retry} />
+        </Panel>
+      ) : null}
       {state.status === "ready" ? (
-        <>
+        <Panel aria-label="Orders" className="gap-4">
           <Alert tone="info">
             Buyers are anonymous. You see what was bought and what it earned, never who bought.
           </Alert>
@@ -133,7 +137,7 @@ export function StudioOrders() {
               Older orders
             </Button>
           </nav>
-        </>
+        </Panel>
       ) : null}
     </div>
   );

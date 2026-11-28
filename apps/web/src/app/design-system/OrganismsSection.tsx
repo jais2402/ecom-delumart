@@ -12,6 +12,7 @@ import {
   HomeIcon,
   OrderSummary,
   PackageIcon,
+  PortalNav,
   ProductCard,
   ProductGrid,
   Receipt,
@@ -219,13 +220,30 @@ export function OrganismsSection() {
           ]}
         />
       </Specimen>
+      <Specimen title="PortalNav (grouped seller-centre navigation)">
+        <PortalNav
+          label="Demo portal sections"
+          currentHref="/studio/products"
+          className="w-full"
+          groups={[
+            { label: "Overview", items: [{ label: "Overview", href: "/studio/overview", icon: HomeIcon }] },
+            {
+              label: "Catalogue",
+              items: [
+                { label: "Products", href: "/studio/products", icon: PackageIcon },
+                { label: "Orders", href: "/studio/orders", icon: WalletIcon },
+              ],
+            },
+          ]}
+        />
+      </Specimen>
       <Specimen title="StatGrid">
         <StatGrid
           className="w-full"
           aria-label="Demo figures"
           stats={[
-            { label: "Orders", value: "42", change: "+4 vs yesterday" },
-            { label: "Sales", value: "₹3 crore", asOf: "As of 9:00 am" },
+            { label: "Orders", value: "42", change: "+4 vs yesterday", icon: PackageIcon },
+            { label: "Sales", value: "₹3 crore", asOf: "As of 9:00 am", icon: WalletIcon },
           ]}
         />
       </Specimen>

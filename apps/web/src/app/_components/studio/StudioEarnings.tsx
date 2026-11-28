@@ -1,6 +1,20 @@
 "use client";
 
-import { Alert, DataTable, EarningsChart, Heading, Price, Select, StatGrid, Text } from "@delulu/ui";
+import {
+  Alert,
+  DataTable,
+  EarningsChart,
+  Panel,
+  Price,
+  ReceiptIcon,
+  RupeeIcon,
+  Select,
+  StatGrid,
+  TagIcon,
+  Text,
+  TrendingUpIcon,
+  UsersIcon,
+} from "@delulu/ui";
 import { useState } from "react";
 import { changeText, countChangeText, type Earnings, type EarningsTotals } from "../../_lib/merchant";
 import { parsePaise } from "../../_lib/money";
@@ -23,26 +37,36 @@ export function StudioEarnings() {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(7);
   const loaded = useApiGet<Earnings>(`/api/v1/studio/earnings?days=${days}`);
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PortalTitle>Earnings</PortalTitle>
-      <div className="max-w-xs">
-        <label htmlFor="period" className="mb-1 block text-sm font-medium text-fg">
-          Period
-        </label>
-        <Select
-          id="period"
-          value={days}
-          onChange={(e) => setDays(Number(e.target.value) as (typeof PERIODS)[number])}
-        >
-          {PERIODS.map((d) => (
-            <option key={d} value={d}>
-              Last {d} days
-            </option>
-          ))}
-        </Select>
-      </div>
-      {loaded.status === "loading" ? <LoadingBlock rows={4} label="Loading your earnings" /> : null}
-      {loaded.status === "error" ? <ErrorBlock message={loaded.message} onRetry={loaded.reload} /> : null}
+      <Panel className="max-w-xs">
+        <div>
+          <label htmlFor="period" className="mb-1 block text-sm font-medium text-fg">
+            Period
+          </label>
+          <Select
+            id="period"
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value) as (typeof PERIODS)[number])}
+          >
+            {PERIODS.map((d) => (
+              <option key={d} value={d}>
+                Last {d} days
+              </option>
+            ))}
+          </Select>
+        </div>
+      </Panel>
+      {loaded.status === "loading" ? (
+        <Panel>
+          <LoadingBlock rows={4} label="Loading your earnings" />
+        </Panel>
+      ) : null}
+      {loaded.status === "error" ? (
+        <Panel>
+          <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        </Panel>
+      ) : null}
       {loaded.status === "ready" ? <Body e={loaded.data} /> : null}
     </div>
   );
@@ -62,10 +86,7 @@ function Body({ e }: { e: Earnings }) {
       <Text size="sm" muted data-testid="earnings-asof">
         Days run in the {e.timeZone} time zone. As of {asOf}. Player orders only.
       </Text>
-      <section aria-labelledby="er-summary" className="flex flex-col gap-3">
-        <Heading level={2} size="sm" id="er-summary">
-          Last {e.periodDays} days compared with the {e.periodDays} before
-        </Heading>
+      <Panel id="er-summary" title={`Last ${e.periodDays} days compared with the ${e.periodDays} before`}>
         <Text size="sm" muted>
           Gross sales are the selling prices after the discounts you gave. Net earnings are gross sales minus
           marketplace fees and the delivery you paid for free Standard delivery. Each figure is counted once.
@@ -76,16 +97,19 @@ function Body({ e }: { e: Earnings }) {
           stats={[
             {
               label: "Completed player orders",
+              icon: ReceiptIcon,
               value: String(c.orders),
               change: countChangeText(c.orders, p.orders, e.periodDays),
             },
             {
               label: "Gross sales",
+              icon: RupeeIcon,
               value: money(c.grossPaise),
               change: changeText(parsePaise(c.grossPaise), parsePaise(p.grossPaise), e.periodDays),
             },
             {
               label: "Discounts you gave",
+              icon: TagIcon,
               value: money(c.discountPaise),
               change: changeText(parsePaise(c.discountPaise), parsePaise(p.discountPaise), e.periodDays),
             },
@@ -105,11 +129,13 @@ function Body({ e }: { e: Earnings }) {
             },
             {
               label: "Net earnings",
+              icon: TrendingUpIcon,
               value: money(c.netPaise),
               change: changeText(parsePaise(c.netPaise), parsePaise(p.netPaise), e.periodDays),
             },
             {
               label: "Different buyers",
+              icon: UsersIcon,
               value: String(c.distinctBuyers),
               change: countChangeText(c.distinctBuyers, p.distinctBuyers, e.periodDays),
             },
@@ -119,12 +145,9 @@ function Body({ e }: { e: Earnings }) {
             },
           ]}
         />
-      </section>
+      </Panel>
 
-      <section aria-labelledby="er-chart" className="flex flex-col gap-3">
-        <Heading level={2} size="sm" id="er-chart">
-          Day by day
-        </Heading>
+      <Panel id="er-chart" title="Day by day">
         <EarningsChart
           caption={`Daily gross and net, last ${e.periodDays} days`}
           rows={e.daily.map((d) => ({
@@ -135,12 +158,9 @@ function Body({ e }: { e: Earnings }) {
             netPaise: parsePaise(d.netPaise),
           }))}
         />
-      </section>
+      </Panel>
 
-      <section aria-labelledby="er-top" className="flex flex-col gap-3">
-        <Heading level={2} size="sm" id="er-top">
-          Top products
-        </Heading>
+      <Panel id="er-top" title="Top products">
         <DataTable
           caption="Top five products by gross sales"
           emptyTitle="No sales in this period"
@@ -157,7 +177,7 @@ function Body({ e }: { e: Earnings }) {
             },
           ]}
         />
-      </section>
+      </Panel>
 
       <StaffSection current={e.staff.current} previous={e.staff.previous} days={e.periodDays} />
 
@@ -182,13 +202,7 @@ function StaffSection({
   days: number;
 }) {
   return (
-    <section
-      aria-labelledby="er-staff"
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-    >
-      <Heading level={2} size="sm" id="er-staff">
-        Staff orders (separate)
-      </Heading>
+    <Panel id="er-staff" title="Staff orders (separate)">
       <Text size="sm" muted>
         Orders placed by DeluluMart staff for testing. They are never added to the player totals above.
       </Text>
@@ -206,6 +220,6 @@ function StaffSection({
           <Price amountPaise={parsePaise(current.netPaise)} display="exact" />
         </dd>
       </dl>
-    </section>
+    </Panel>
   );
 }

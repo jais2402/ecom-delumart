@@ -5,6 +5,7 @@ import {
   Button,
   ConceptForm,
   EmptyState,
+  Panel,
   PassportQuiz,
   PassportStepCard,
   Price,
@@ -90,17 +91,21 @@ export function PassportPanel() {
 
   if (!ok || loaded.status === "loading") {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
         <PageHeading>Inventor Passport</PageHeading>
-        <LoadingBlock label="Loading your passport" />
+        <Panel>
+          <LoadingBlock label="Loading your passport" />
+        </Panel>
       </div>
     );
   }
   if (loaded.status === "error") {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
         <PageHeading>Inventor Passport</PageHeading>
-        <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        <Panel>
+          <ErrorBlock message={loaded.message} onRetry={loaded.reload} />
+        </Panel>
       </div>
     );
   }
@@ -110,12 +115,14 @@ export function PassportPanel() {
   const savedItems = saved.status === "ready" ? saved.data.items : [];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeading>Inventor Passport</PageHeading>
-      <Text className="max-w-reading">
-        Three small steps, in any order. It is free, there is no timer, and you can leave and come back
-        whenever you like.
-      </Text>
+      <Panel>
+        <Text className="max-w-reading">
+          Three small steps, in any order. It is free, there is no timer, and you can leave and come back
+          whenever you like.
+        </Text>
+      </Panel>
       {passport.completedAt ? (
         <Alert tone="success" title="Your passport is complete">
           <a className="text-action underline" href="/sell">

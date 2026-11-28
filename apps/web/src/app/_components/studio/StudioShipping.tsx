@@ -1,11 +1,11 @@
 "use client";
 
 import { formatInrExact } from "@delulu/core";
-import { Alert, Button, Checkbox, EmptyState, Heading, Text } from "@delulu/ui";
+import { Alert, Button, Checkbox, EmptyState, Panel, ProductPicture, TableSkeleton, Text } from "@delulu/ui";
 import { useCallback, useEffect, useState } from "react";
 import { api, describeError } from "../../_lib/api";
 import { type Listing, type ListingDetail, type ListingPage, studioErrorText } from "../../_lib/studio";
-import { ErrorBlock, LoadingBlock } from "../LoadState";
+import { ErrorBlock } from "../LoadState";
 import { PortalTitle } from "./PortalTitle";
 
 async function loadLive(signal: AbortSignal): Promise<Listing[]> {
@@ -45,15 +45,25 @@ export function StudioShipping() {
   return (
     <div className="flex flex-col gap-4">
       <PortalTitle>Shipping</PortalTitle>
-      <Text size="sm" muted>
-        Offer free Standard delivery on a listing and shoppers pay no Standard fee for it. The fee still goes
-        to the sink: it is taken out of your proceeds on each order. If an order mixes your listings, the
-        shopper pays the fee unless every listing in it offers free Standard delivery.
-      </Text>
-      {state.status === "loading" ? <LoadingBlock rows={3} label="Loading your shipping options" /> : null}
-      {state.status === "error" ? <ErrorBlock message={state.message} onRetry={retry} /> : null}
+      <Panel>
+        <Text size="sm">
+          Offer free Standard delivery on a listing and shoppers pay no Standard fee for it. The fee still
+          goes to the sink: it is taken out of your proceeds on each order. If an order mixes your listings,
+          the shopper pays the fee unless every listing in it offers free Standard delivery.
+        </Text>
+      </Panel>
+      {state.status === "loading" ? (
+        <TableSkeleton label="Loading your shipping options" rows={3} columns={3} />
+      ) : null}
+      {state.status === "error" ? (
+        <Panel>
+          <ErrorBlock message={state.message} onRetry={retry} />
+        </Panel>
+      ) : null}
       {state.status === "ready" && state.items.length === 0 ? (
-        <EmptyState title="No live listings" description="Delivery options apply to published listings." />
+        <Panel>
+          <EmptyState title="No live listings" description="Delivery options apply to published listings." />
+        </Panel>
       ) : null}
       {state.status === "ready" ? (
         <ul className="flex list-none flex-col gap-4 p-0">
@@ -106,13 +116,20 @@ function ShippingCard({ initial }: { initial: Listing }) {
   }
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+    <Panel
+      id={headingId}
+      title={
+        <span className="flex items-center gap-3">
+          <ProductPicture
+            alt=""
+            hue={listing.live?.templateId ?? 0}
+            seed={listing.id}
+            className="size-10 shrink-0 rounded-md"
+          />
+          {name}
+        </span>
+      }
     >
-      <Heading level={2} size="sm" id={headingId}>
-        {name}
-      </Heading>
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <div className="flex flex-col gap-1">
         <Checkbox
@@ -144,6 +161,6 @@ function ShippingCard({ initial }: { initial: Listing }) {
       >
         Save delivery options
       </Button>
-    </section>
+    </Panel>
   );
 }
