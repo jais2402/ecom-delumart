@@ -30,6 +30,7 @@ export function ConsoleFrame({ current, children }: { current: string; children:
             { label: "Delulu Plus", href: "/console/membership" },
             { label: "Configuration", href: "/console/configuration" },
             { label: "Payment methods", href: "/console/payment-methods" },
+            { label: "Reconciliation", href: "/console/reconciliation" },
             { label: "Analytics", href: "/console/analytics" },
             { label: "Usage by place", href: "/console/analytics/places" },
             { label: "Top sellers", href: "/console/analytics/top" },

@@ -21,6 +21,7 @@ import { ApiError, api } from "../../_lib/api";
 import { type AppealQueueItem, reasonLabel } from "../../_lib/merchant";
 import { parsePaise } from "../../_lib/money";
 import { formatWhen } from "../../_lib/orders";
+import type { PurchasesSwitchItem } from "../../_lib/reconciliation";
 import {
   categoryLabel,
   type ModerationItem,
@@ -30,12 +31,15 @@ import {
 } from "../../_lib/studio";
 import { PageHeading } from "../PageHeading";
 import { type ConsoleAccess, ConsoleFrame, ConsoleGate, isDenied } from "./ConsoleFrame";
+import { ReconciliationBanner } from "./ReconciliationBanner";
 
 type Notice = { tone: "success" | "danger" | "info"; text: string };
 
 /** GET /api/v1/admin/status (the console's status). */
 interface AdminStatus {
   publication: { enabled: boolean; updatedAt: string | null };
+  /** Whether purchases are on, and whether the daily reconciliation is what turned them off (migration 0131). */
+  purchases?: PurchasesSwitchItem;
   moderationOverdue: {
     count: number;
     oldestAgeSeconds: number | null;
@@ -177,6 +181,7 @@ function ModerationBody({
       <span role="status" aria-live="polite" className="sr-only">
         {message}
       </span>
+      <ReconciliationBanner purchases={status?.purchases} />
       {paused === true ? (
         <Alert tone="warning" title="Automatic publishing is paused">
           Screening publishes nothing new until you resume publishing below. Your own approvals and restores

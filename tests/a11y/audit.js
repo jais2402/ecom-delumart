@@ -64,6 +64,8 @@ const pages = [
   // Delulu Plus (migration 0110) and platform campaigns (migration 0111)
   { path: '/console/promotions', as: 'admin', operator: true },
   { path: '/console/membership', as: 'admin', operator: true },
+  // the daily reconciliation's history (migration 0131)
+  { path: '/console/reconciliation', as: 'admin', operator: true },
   // analytics screens: the admin API is answered by fixtures (no Super Admin needed, see mockAnalytics)
   { path: '/console/analytics', as: 'mocked', operator: true },
   { path: '/console/analytics/places', as: 'mocked', operator: true },
@@ -80,6 +82,7 @@ const pages = [
   { path: '/console/payment-methods', label: '/console/payment-methods (not available)' },
   { path: '/console/promotions', label: '/console/promotions (not available)' },
   { path: '/console/membership', label: '/console/membership (not available)' },
+  { path: '/console/reconciliation', label: '/console/reconciliation (not available)' },
 ];
 const sizes = [[1280, 900], [360, 800]];
 const schemes = ['light', 'dark'];

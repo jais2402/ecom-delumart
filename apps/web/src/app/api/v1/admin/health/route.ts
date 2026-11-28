@@ -8,7 +8,8 @@ import { RATE_RULES } from "@/server/rate-limit";
  * GET /api/v1/admin/health (Super Admin only; 403 for anyone else, from the database): whether the
  * deployment is configured as intended, with NO secret values: which optional features are on, the
  * sign-in provider, database TLS, the latest applied migration, the phone verification mode, the
- * session lifetime and when the jobs last ran. `captcha` is "on" when Turnstile protects sign-in and
+ * session lifetime, when the jobs last ran and the last daily reconciliation (its time, its status ok, mismatch or never,
+ * and the names of the identities that failed; no amounts). `captcha` is "on" when Turnstile protects sign-in and
  * the phone step, "off" otherwise; "off" with the Supabase provider is also listed in `warnings`
  * (ninth review, major 2a: only an explicit CAPTCHA=off allows it in production).
  */
@@ -39,6 +40,7 @@ export const GET = route(
         sessionMaxAgeSeconds: db.sessionMaxAgeSeconds,
         jobsLastRunAt: db.jobsLastRunAt,
         jobsRuns: db.jobsRuns,
+        reconciliation: db.reconciliation,
         captcha: e.captcha === null ? "off" : "on",
         googleSignIn: e.googleSignIn,
         warnings,

@@ -93,7 +93,7 @@ export async function seller(app: TestApp): Promise<Seller> {
 /** Consecutive seconds for calls within one second: an accepted signature is never accepted again. */
 let lastTimestamp = 0;
 
-export async function runJobs(): Promise<number> {
+async function signedJobsCall(): Promise<Response> {
   const body = "{}";
   lastTimestamp = Math.max(Math.floor(Date.now() / 1000), lastTimestamp + 1);
   const timestamp = String(lastTimestamp);
@@ -101,10 +101,20 @@ export async function runJobs(): Promise<number> {
   const headers = new Headers({ "content-type": "application/json" });
   headers.set(JOBS_TIMESTAMP_HEADER, timestamp);
   headers.set(JOBS_SIGNATURE_HEADER, signJobsRequest(key, timestamp, body));
-  const res = await jobsRoute.POST(
+  return jobsRoute.POST(
     new Request(new URL("/api/internal/jobs/run", APP_ORIGIN), { method: "POST", headers, body }),
   );
-  return res.status;
+}
+
+export async function runJobs(): Promise<number> {
+  return (await signedJobsCall()).status;
+}
+
+/** The same signed call, with the report it answers (counts only). */
+export async function runJobsReport(): Promise<{ status: number; report: Record<string, unknown> }> {
+  const res = await signedJobsCall();
+  const json = (await res.json()) as { report?: Record<string, unknown> };
+  return { status: res.status, report: json.report ?? {} };
 }
 
 /** Draft → submit → signed job run: a published listing's id. */
