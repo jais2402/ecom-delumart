@@ -109,7 +109,7 @@ try {
   await step("In stock narrows to the expected count and is kept in the address", async () => {
     await sw("In stock").click();
     await expectShowing(items.filter(inStock).length, items.length);
-    assert.equal(query().get("inStock"), "1");
+    await page.waitForURL((u) => new URL(u).searchParams.get("inStock") === "1");
     assert.equal(await sw("In stock").getAttribute("aria-checked"), "true");
   });
 
@@ -118,8 +118,8 @@ try {
     await expectShowing(items.filter((p) => inStock(p) && onSale(p)).length, items.length);
     await sw("Zap available").click();
     await expectShowing(items.filter((p) => inStock(p) && onSale(p) && p.zap).length, items.length);
-    assert.equal(query().get("onSale"), "1");
-    assert.equal(query().get("zap"), "1");
+    await page.waitForURL((u) => new URL(u).searchParams.get("onSale") === "1");
+    await page.waitForURL((u) => new URL(u).searchParams.get("zap") === "1");
   });
 
   await step("a shared link restores the same filters", async () => {
@@ -144,7 +144,7 @@ try {
     await sw("Zap available").focus();
     await page.keyboard.press("Space");
     await expectShowing(items.filter((p) => p.zap).length, items.length);
-    assert.equal(query().get("zap"), "1");
+    await page.waitForURL((u) => new URL(u).searchParams.get("zap") === "1");
     await page.keyboard.press("Space");
     await expectShowing(items.length, items.length);
   });

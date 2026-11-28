@@ -151,7 +151,8 @@ try {
 
   await step("home page: canonical, Organization and WebSite with a search action", async () => {
     await page.goto("/");
-    assert.equal(await attr('link[rel="canonical"]', "href"), `${origin}/`);
+    // Next writes the home canonical with or without the trailing slash; both name the same page
+    assert.equal((await attr('link[rel="canonical"]', "href")).replace(/\/$/, ""), origin.replace(/\/$/, ""));
     const nodes = await jsonLd();
     assert.ok(
       nodes.some((n) => n["@type"] === "Organization"),
