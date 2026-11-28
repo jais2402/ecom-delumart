@@ -44,6 +44,7 @@
   --dd-source-npc: #6b6470;
   --dd-shadow-raised: 0 1px 2px rgb(20 30 70 / 0.08);
   --dd-shadow-overlay: 0 12px 32px rgb(20 30 70 / 0.22);
+  --dd-shadow-bar: 0 -4px 12px rgb(20 30 70 / 0.12);
   --dd-focus: #2557d6;
 }
 
@@ -93,6 +94,7 @@
     --dd-source-npc: #a6a6b0;
     --dd-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
     --dd-shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.6);
+    --dd-shadow-bar: 0 -4px 12px rgb(0 0 0 / 0.5);
     --dd-focus: #d9f75c;
     color-scheme: dark;
   }
@@ -143,6 +145,7 @@
   --dd-source-npc: #a6a6b0;
   --dd-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
   --dd-shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.6);
+  --dd-shadow-bar: 0 -4px 12px rgb(0 0 0 / 0.5);
   --dd-focus: #d9f75c;
   color-scheme: dark;
 }

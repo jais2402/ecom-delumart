@@ -53,6 +53,17 @@ let hydrated = false;
 let merging = false;
 let mergeFailed = false;
 let loading: Promise<void> | null = null;
+const addedListeners = new Set<() => void>();
+
+/** Called after a product was newly added to the cart by the shopper (never for a merge or a page load). */
+export function onCartAdded(listener: () => void): () => void {
+  addedListeners.add(listener);
+  return () => addedListeners.delete(listener);
+}
+
+function announceAdded(): void {
+  for (const listener of addedListeners) listener();
+}
 
 function set(patch: Partial<State>): void {
   state = { ...state, ...patch };
@@ -226,6 +237,7 @@ export async function addToCart(productId: string): Promise<AddResult> {
     try {
       const cart = await api<CartResponse>("/api/v1/cart/lines", { method: "POST", body: { productId: id } });
       set({ server: cart, serverReady: true });
+      announceAdded();
       return { status: "added" };
     } catch (error) {
       return failure(error);
@@ -234,6 +246,7 @@ export async function addToCart(productId: string): Promise<AddResult> {
   if (state.localIds.includes(id)) return { status: "already" };
   if (state.localIds.length >= MAX_LOCAL_LINES) return failure(new ApiError("CART_FULL", "", false, 409));
   setLocal([...state.localIds, id]);
+  announceAdded();
   return { status: "added" };
 }
 

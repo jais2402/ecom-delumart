@@ -43,6 +43,12 @@ const pages = [
   { path: '/p/{product}', signedIn: true, flow: 'approval', label: '/checkout (DeluluPay ID approval step)' },
   { path: '/account/addresses?add=1', signedIn: true, label: '/account/addresses (add form)' },
   { path: '/p/{product}', signedIn: true, openDialog: 'Report this product', label: '/p/[id] report dialog' },
+  // the quick cart bar (fixed to the bottom while the cart has items): signed out (no total yet), signed in
+  // with the server's total, and with more than three lines (the "+N more" chip). Last among the user pages:
+  // the third has four lines in the cart.
+  { path: '/search?q=jar', quickCart: true, label: '/search (quick cart, signed out)' },
+  { path: '/search?q=jar', signedIn: true, quickCart: true, label: '/search (quick cart, 2 items with total)' },
+  { path: '/search?q=jar', signedIn: true, quickCart: true, moreItems: true, label: '/search (quick cart, +N more)' },
   // the Partner Portal and the Commerce Console: operator frames have no site footer
   { path: '/studio', as: 'owner', operator: true },
   { path: '/studio/new', as: 'owner', operator: true },
@@ -410,11 +416,13 @@ async function toBankStep(page, method) {
         if (role === 'mocked') { await page.unroute('**/api/v1/admin/analytics/**').catch(() => {}); await mockAnalytics(page, entry.mockMode || 'data'); }
         const p = entry.path.replace('{product}', (entry.flow === 'netBanking' ? seed[2] : entry.flow === 'approval' ? seed[3] : products[0]).id).replace('{handle}', handle).replace('{listing}', ids.live).replace('{draft}', ids.draft);
         if (entry.payments && !paymentsMade) { await makePayments(page, seed[4], seed[5]); paymentsMade = true; }
+        if (entry.moreItems) { await addToServerCart(page, products[2].id); await addToServerCart(page, products[3].id); }
         await page.goto(BASE + p, { waitUntil: 'networkidle' });
         // client screens fill in after the first paint: wait for a heading and for loading to settle
         await page.getByRole('heading', { level: 1 }).first().waitFor();
         await page.waitForLoadState('networkidle');
         if (entry.cart) await page.waitForSelector('button[aria-label^="Remove "]');
+        if (entry.quickCart) await page.getByRole('region', { name: 'Quick cart' }).waitFor();
         if (entry.flow) await toBankStep(page, entry.flow);
         if (entry.openDialog) {
           await page.getByRole('button', { name: entry.openDialog }).click();
@@ -439,6 +447,16 @@ async function toBankStep(page, method) {
           if (!visible) focus.push(`no focus indicator: ${f.t} (${f.ol} ${f.ow})`);
         }
         const issues = [];
+        // the bar must never cover page content: the body keeps room for the bar and the tab bar, and the bar is above the tab bar
+        const bar = await page.evaluate(() => {
+          const el = document.querySelector('[data-quick-cart]'); if (!el) return null;
+          const rect = el.getBoundingClientRect(); const tab = document.querySelector('[data-tab-bar]'); const tabRect = tab && getComputedStyle(tab).display !== 'none' ? tab.getBoundingClientRect() : null;
+          return { shown: rect.height > 0, h: rect.height, room: parseFloat(getComputedStyle(document.body).paddingBottom), overTabBar: !!tabRect && rect.bottom > tabRect.top + 1, tabH: tabRect ? tabRect.height : 0 };
+        });
+        if (entry.quickCart && !bar) issues.push('QUICKCART bar missing');
+        if (bar && bar.shown && bar.room < bar.h + bar.tabH) issues.push('QUICKCART page room ' + bar.room + ' < bar ' + bar.h + ' + tab bar ' + bar.tabH);
+        if (bar && bar.shown && bar.overTabBar) issues.push('QUICKCART bar overlaps the tab bar');
+        if (entry.moreItems && !(await page.getByRole('link', { name: /^\+\d+ more/ }).count()) && w >= 768) issues.push('QUICKCART +N more chip missing');
         if (r.overflow) issues.push('OVERFLOW ' + r.overflow);
         r.names.forEach((x) => issues.push(x)); if (!entry.openDialog) r.h.forEach((x) => issues.push('HEAD ' + x));
         r.touch.forEach((x) => issues.push('TOUCH ' + x)); r.contrast.forEach((x) => issues.push('CONTRAST ' + x));

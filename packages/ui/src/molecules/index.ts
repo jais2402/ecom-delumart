@@ -35,6 +35,7 @@ export * from "./PriceBlock";
 export * from "./ProductCardSkeleton";
 export * from "./PromiseMarquee";
 export * from "./PromoCard";
+export * from "./QuickCartChip";
 export * from "./RatingSummary";
 export * from "./ResendCountdown";
 export * from "./ReviewCard";

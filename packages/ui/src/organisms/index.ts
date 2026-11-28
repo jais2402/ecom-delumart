@@ -53,6 +53,7 @@ export * from "./ProductGrid";
 export * from "./ProductRail";
 export * from "./PromoBento";
 export * from "./PromoTile";
+export * from "./QuickCartBar";
 export * from "./Receipt";
 export * from "./RecoveryPanel";
 export * from "./RegistrationReview";
