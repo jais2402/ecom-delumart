@@ -853,12 +853,72 @@ describe("US-45: the shop team (migrations 0121, 0122)", () => {
       expect(leaks).toEqual([]);
     });
 
+    it("US-45: another company's worker, another worker of the same company and a stranger cannot propose on, withdraw from or see a worker's draft", async () => {
+      const mine = await draft(s, { quantity: 2 });
+      const member =
+        (await myTeam(pool, as(s))).members.find((m) => m.handle === handles.get(wk.userId))?.memberId ?? "";
+      await assignDraft(pool, { ...as(s), productId: mine, memberId: member });
+      const proposal = await proposePrice(pool, { ...as(wk), productId: mine, pricePaise: 600n * RUPEE });
+      const second = await user(pool);
+      await withHandle(second);
+      await join(s, second); // a second worker of the same company, with nothing assigned
+      for (const [name, who] of [...everyone(), ["a second worker of the same company", second]] as const) {
+        if (who === wk) continue;
+        expect(
+          await codeOf(proposePrice(pool, { ...as(who), productId: mine, pricePaise: 650n * RUPEE })),
+          name,
+        ).toBe("NOT_FOUND");
+        expect(
+          await codeOf(withdrawProposal(pool, { ...as(who), proposalId: proposal.proposalId })),
+          name,
+        ).toBe("NOT_FOUND");
+      }
+      for (const who of [otherWk, second]) {
+        const seen = await workerDrafts(pool, as(who)).then(json, (e: { code?: string }) => e.code ?? "?");
+        expect(seen, "their own view holds none of the draft").not.toContain(mine);
+      }
+      // the proposal is still pending and still theirs
+      expect(
+        (await workerDrafts(pool, as(wk))).drafts.find((d) => d.productId === mine)?.proposal?.proposalId,
+      ).toBe(proposal.proposalId);
+      // the owner of another company cannot assign, decide or remove across companies
+      expect(await codeOf(assignDraft(pool, { ...as(other), productId: mine, memberId: member }))).toBe(
+        "NOT_FOUND",
+      );
+      expect(
+        await codeOf(decideProposal(pool, { ...as(other), proposalId: proposal.proposalId, approve: true })),
+      ).toBe("NOT_FOUND");
+      expect(await codeOf(removeWorker(pool, { ...as(other), memberId: member }))).toBe("NOT_FOUND");
+      await withdrawProposal(pool, { ...as(wk), proposalId: proposal.proposalId });
+    });
+
+    it("US-45: removing a worker while they propose leaves a consistent state: no open assignment and no pending proposal remain for them", async () => {
+      const racer = await user(pool);
+      await withHandle(racer);
+      const id = await join(s, racer);
+      const mine = await draft(s, { quantity: 2 });
+      await assignDraft(pool, { ...as(s), productId: mine, memberId: id });
+      const results = await Promise.all([
+        codeOf(removeWorker(pool, { ...as(s), memberId: id })),
+        codeOf(proposePrice(pool, { ...as(racer), productId: mine, pricePaise: 610n * RUPEE })),
+        codeOf(proposePrice(pool, { ...as(racer), productId: mine, pricePaise: 620n * RUPEE })),
+      ]);
+      expect(results[0]).toBe("ok");
+      for (const r of results.slice(1)) expect(["ok", "NOT_FOUND"]).toContain(r);
+      const { rows } = await pool.query<{ open: string; pending: string }>(
+        `SELECT (SELECT count(*) FROM core.draft_assignment WHERE member_id = $1 AND ended_at IS NULL) AS open,
+                (SELECT count(*) FROM core.price_proposal WHERE member_id = $1 AND state = 'PENDING') AS pending`,
+        [id],
+      );
+      expect(rows[0]).toEqual({ open: "0", pending: "0" });
+    });
+
     it("US-45: spend: a worker's wallet is theirs; no company command spends for them, and the ledger still reconciles", async () => {
       expect(await reconcile(pool)).toEqual(CLEAN);
       // the worker's own purchases from OTHER companies work as for any player
       const buy = asFixture(await publishListing(pool, other, { quantity: 3 }));
       const receipt = await payFor(pool, wk, await checkout(pool, wk, [buy], standard(shop(other))));
-      expect(receipt.status ?? "SUCCEEDED").toBeTruthy();
+      expect(receipt.orderGroupId).toBeTruthy();
       expect(await reconcile(pool)).toEqual(CLEAN);
     });
   });
@@ -954,7 +1014,10 @@ describe("US-45: the shop team (migrations 0121, 0122)", () => {
           `INSERT INTO core.coupon_redemption (coupon_id, user_id, order_group_id, discount_paise) VALUES ($1, $2, $3, 0)`,
           [coupon.id, racer.userId, uuidv7()],
         )
-        .then(() => "no error", (e: { code?: string }) => e.code ?? "?");
+        .then(
+          () => "no error",
+          (e: { code?: string }) => e.code ?? "?",
+        );
       expect(direct).toBe("DM001");
       expect(await reconcile(pool)).toEqual(CLEAN);
       await removeWorker(pool, { ...as(s), memberId: inv.memberId });

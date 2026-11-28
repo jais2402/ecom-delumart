@@ -1,20 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as me from "../src/app/api/v1/me/route";
-import * as profile from "../src/app/api/v1/profile/route";
-import * as meTeam from "../src/app/api/v1/me/team/route";
 import * as respond from "../src/app/api/v1/me/team/invitations/[id]/route";
 import * as leave from "../src/app/api/v1/me/team/leave/route";
+import * as meTeam from "../src/app/api/v1/me/team/route";
+import * as profile from "../src/app/api/v1/profile/route";
 import * as assignment from "../src/app/api/v1/studio/products/[id]/assignment/route";
 import * as studioProduct from "../src/app/api/v1/studio/products/[id]/route";
 import * as studioProducts from "../src/app/api/v1/studio/products/route";
-import * as invitations from "../src/app/api/v1/studio/team/invitations/route";
 import * as invitation from "../src/app/api/v1/studio/team/invitations/[id]/route";
+import * as invitations from "../src/app/api/v1/studio/team/invitations/route";
 import * as member from "../src/app/api/v1/studio/team/members/[id]/route";
 import * as proposals from "../src/app/api/v1/studio/team/proposals/[id]/route";
 import * as team from "../src/app/api/v1/studio/team/route";
-import * as workerDrafts from "../src/app/api/v1/workspace/drafts/route";
 import * as propose from "../src/app/api/v1/workspace/drafts/[id]/proposal/route";
+import * as workerDrafts from "../src/app/api/v1/workspace/drafts/route";
 import * as withdraw from "../src/app/api/v1/workspace/proposals/[id]/route";
 import { startTestApp, type TestApp } from "./helpers/app";
 import { arr, Browser, type CallResult, str } from "./helpers/browser";
@@ -67,7 +67,10 @@ describe("access guards", () => {
   const routes: [string, (b: Browser) => Promise<CallResult>][] = [
     ["GET studio/team", (b) => getTeam(b)],
     ["POST studio/team/invitations", (b) => invite(b, "someone")],
-    ["DELETE studio/team/invitations/:id", (b) => b.call(invitation.DELETE, "DELETE", `/api/v1/studio/team/invitations/${id}`, p(id))],
+    [
+      "DELETE studio/team/invitations/:id",
+      (b) => b.call(invitation.DELETE, "DELETE", `/api/v1/studio/team/invitations/${id}`, p(id)),
+    ],
     ["DELETE studio/team/members/:id", (b) => removeMember(b, id)],
     ["POST studio/team/proposals/:id", (b) => decide(b, id, true)],
     ["PUT studio/products/:id/assignment", (b) => assign(b, id, null)],
@@ -76,7 +79,10 @@ describe("access guards", () => {
     ["POST me/team/leave", (b) => b.call(leave.POST, "POST", "/api/v1/me/team/leave")],
     ["GET workspace/drafts", (b) => workspace(b)],
     ["PUT workspace/drafts/:id/proposal", (b) => proposeCall(b, id, 500)],
-    ["DELETE workspace/proposals/:id", (b) => b.call(withdraw.DELETE, "DELETE", `/api/v1/workspace/proposals/${id}`, p(id))],
+    [
+      "DELETE workspace/proposals/:id",
+      (b) => b.call(withdraw.DELETE, "DELETE", `/api/v1/workspace/proposals/${id}`, p(id)),
+    ],
   ];
 
   it("401 AUTH_REQUIRED without a sign-in session, private and no-store", async () => {
@@ -136,7 +142,7 @@ describe("US-45: invite, accept, propose, approve, remove through the routes", (
     expect((await answer(stranger, inviteId, true)).status).toBe(404);
     // anyone who cannot be invited is the same 404
     const unknown = await invite(owner.b, "nobody-by-that-name");
-    const self = await invite(owner.b, "wk-" + "q".repeat(8));
+    const self = await invite(owner.b, `wk-${"q".repeat(8)}`);
     expect([unknown.status, self.status]).toEqual([404, 404]);
     expect(unknown.json.error?.message).toBe(self.json.error?.message);
 
@@ -173,12 +179,14 @@ describe("US-45: invite, accept, propose, approve, remove through the routes", (
     const proposed = await proposeCall(worker, draftId, 800);
     expect(proposed.status).toBe(201);
     const proposalId = str(proposed.json.id);
-    expect(arr((await getTeam(owner.b)).json.proposals).map((x) => str(x.proposedPricePaise))).toEqual(["80000"]);
+    expect(arr((await getTeam(owner.b)).json.proposals).map((x) => str(x.proposedPricePaise))).toEqual([
+      "80000",
+    ]);
     // a worker cannot decide it
     expect((await decide(worker, proposalId, true)).status).toBe(403);
     const draftPrice = async () =>
-      (await owner.b.call(studioProduct.GET, "GET", `/api/v1/studio/products/${draftId}`, p(draftId))).json.product
-        ?.current?.pricePaise;
+      (await owner.b.call(studioProduct.GET, "GET", `/api/v1/studio/products/${draftId}`, p(draftId))).json
+        .product?.current?.pricePaise;
     expect(String(await draftPrice())).toBe("100000");
     const approved = await decide(owner.b, proposalId, true);
     expect(approved.status).toBe(200);
@@ -191,7 +199,14 @@ describe("US-45: invite, accept, propose, approve, remove through the routes", (
     const after = await getTeam(owner.b);
     expect(arr(after.json.former).map((f) => [f.handle, f.state])).toEqual([[handle, "REMOVED"]]);
     expect(arr(after.json.audit).map((a) => a.action)).toEqual(
-      expect.arrayContaining(["INVITED", "ACCEPTED", "DRAFT_ASSIGNED", "PRICE_PROPOSED", "PRICE_APPROVED", "REMOVED"]),
+      expect.arrayContaining([
+        "INVITED",
+        "ACCEPTED",
+        "DRAFT_ASSIGNED",
+        "PRICE_PROPOSED",
+        "PRICE_APPROVED",
+        "REMOVED",
+      ]),
     );
 
     // nothing the owner, the worker or the audit trail returned carries a user id, email or phone
@@ -215,26 +230,58 @@ describe("US-45: invite, accept, propose, approve, remove through the routes", (
     ] as const) {
       expect(res.status, name).toBe(403);
     }
-    const orders = await worker.call((await import("../src/app/api/v1/studio/orders/route")).GET, "GET", "/api/v1/studio/orders");
-    const earnings = await worker.call((await import("../src/app/api/v1/studio/earnings/route")).GET, "GET", "/api/v1/studio/earnings");
-    const analytics = await worker.call((await import("../src/app/api/v1/studio/analytics/route")).GET, "GET", "/api/v1/studio/analytics");
-    const coupons = await worker.call((await import("../src/app/api/v1/studio/coupons/route")).POST, "POST", "/api/v1/studio/coupons", {
-      body: { kind: "PERCENT", value: 10, isPublic: false },
-    });
-    const price = await worker.call((await import("../src/app/api/v1/studio/products/[id]/price/route")).POST, "POST", `/api/v1/studio/products/${listingId}/price`, {
-      ...p(listingId),
-      body: { priceRupees: 100 },
-    });
-    const shipping = await worker.call((await import("../src/app/api/v1/studio/products/[id]/shipping/route")).POST, "POST", `/api/v1/studio/products/${listingId}/shipping`, {
-      ...p(listingId),
-      body: { offersExpress: true },
-    });
+    const orders = await worker.call(
+      (await import("../src/app/api/v1/studio/orders/route")).GET,
+      "GET",
+      "/api/v1/studio/orders",
+    );
+    const earnings = await worker.call(
+      (await import("../src/app/api/v1/studio/earnings/route")).GET,
+      "GET",
+      "/api/v1/studio/earnings",
+    );
+    const analytics = await worker.call(
+      (await import("../src/app/api/v1/studio/analytics/route")).GET,
+      "GET",
+      "/api/v1/studio/analytics",
+    );
+    const coupons = await worker.call(
+      (await import("../src/app/api/v1/studio/coupons/route")).POST,
+      "POST",
+      "/api/v1/studio/coupons",
+      {
+        body: { kind: "PERCENT", value: 10, isPublic: false },
+      },
+    );
+    const price = await worker.call(
+      (await import("../src/app/api/v1/studio/products/[id]/price/route")).POST,
+      "POST",
+      `/api/v1/studio/products/${listingId}/price`,
+      {
+        ...p(listingId),
+        body: { priceRupees: 100 },
+      },
+    );
+    const shipping = await worker.call(
+      (await import("../src/app/api/v1/studio/products/[id]/shipping/route")).POST,
+      "POST",
+      `/api/v1/studio/products/${listingId}/shipping`,
+      {
+        ...p(listingId),
+        body: { offersExpress: true },
+      },
+    );
     for (const [name, res] of Object.entries({ orders, earnings, analytics, coupons, price, shipping })) {
       expect(res.status, name).toBeGreaterThanOrEqual(400);
       expect(res.status, name).toBeLessThan(500);
     }
     // the live price is unchanged
-    const live = await owner.b.call(studioProduct.GET, "GET", `/api/v1/studio/products/${listingId}`, p(listingId));
+    const live = await owner.b.call(
+      studioProduct.GET,
+      "GET",
+      `/api/v1/studio/products/${listingId}`,
+      p(listingId),
+    );
     expect(String(live.json.product?.live?.pricePaise)).toBe("100000");
   });
 });

@@ -102,6 +102,8 @@ describe("seventh security review: the seller's order reference", () => {
       coupons: await sellerRead("SELECT core.my_coupons() AS r"),
       company: await sellerRead("SELECT core.my_company() AS r"),
       products: await sellerRead("SELECT core.my_products(NULL, NULL, NULL) AS r"),
+      // 0121: the owner's Team page (handles, drafts, proposals, audit: no buyer-side id)
+      team: await sellerRead("SELECT core.my_team() AS r"),
     };
     for (const [name, value] of Object.entries({ ...orderReads, ...otherReads })) {
       const text = JSON.stringify(value);

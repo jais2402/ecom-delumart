@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { myStatement } from "../src/account";
+import { createDraft, setZapHub } from "../src/listing";
 import {
   myBrandProgress,
   myCoupons,
@@ -9,8 +10,10 @@ import {
   mySellerOrder,
   mySellerOrders,
 } from "../src/merchant";
+import { updateProfile } from "../src/profile";
 import { productReviews, reviewSummaries, saveReview } from "../src/review";
 import { myEarningsExport, myOrdersExport, mySellerAnalytics } from "../src/seller-analytics";
+import { assignDraft, inviteWorker, myTeam, respondToInvitation, workerDrafts } from "../src/team";
 import {
   aMinuteLater,
   CLEAN,
@@ -30,7 +33,14 @@ import {
   type TestDatabase,
   type TestUser,
 } from "./helpers";
-import { asFixture, type Creator, creator, ensureCategories, publishListing } from "./listing-fixtures";
+import {
+  asFixture,
+  type Creator,
+  creator,
+  draftInput,
+  ensureCategories,
+  publishListing,
+} from "./listing-fixtures";
 import { published } from "./selling-fixtures";
 
 const ROLES = [
@@ -563,5 +573,43 @@ describe("eighth security review: no application role reads an order's time-orde
     await payFor(pool, b, await checkout(pool, b, [p], { [s.companyId]: "STANDARD" }));
     expect(await reads()).toBe(before);
     expect(await reconcile(pool)).toEqual(CLEAN);
+  });
+
+  it("US-45 (shop team, 0121): a worker's view of whether a draft's stock plan supports Zap does not tick at a sale (it reads stock as the owner does, delayed by the minute)", async () => {
+    const as = { authSessionId: s.u.authSessionId };
+    const w = await user(pool);
+    const handle = `zap-${w.userId.slice(-8)}`;
+    await updateProfile(pool, { authSessionId: w.authSessionId, handle });
+    const inv = await inviteWorker(pool, { ...as, handle });
+    await respondToInvitation(pool, { authSessionId: w.authSessionId, inviteId: inv.memberId, accept: true });
+    await setZapHub(pool, { ...as, warehouseId: s.warehouseId, enabled: true });
+    const p = asFixture(await publishListing(pool, s, { quantity: 6 }));
+    await aMinuteLater(pool);
+    // a draft whose plan is exactly one unit more than the hub's room, as the owner sees it: not supported
+    const free = (await myInventory(pool, as)).warehouses.find((x) => x.id === s.warehouseId)?.free ?? 0;
+    const draftId = (await createDraft(pool, { ...as, draft: draftInput({ quantity: 1 }) })).productId;
+    await plant(pool, (c) =>
+      c.query("UPDATE core.product SET planned_quantity = $2 WHERE id = $1", [draftId, free + 1]),
+    );
+    const memberId = (await myTeam(pool, as)).members.find((m) => m.handle === handle)?.memberId ?? "";
+    await assignDraft(pool, { ...as, productId: draftId, memberId });
+    const view = async () =>
+      JSON.stringify((await workerDrafts(pool, { authSessionId: w.authSessionId })).drafts[0]?.zap);
+    let settled = false;
+    for (let attempt = 0; attempt < 3 && !settled; attempt++) {
+      const minute = async () =>
+        (await pool.query<{ m: string }>("SELECT date_trunc('minute', clock_timestamp())::text AS m")).rows[0]
+          ?.m;
+      const b = await user(pool);
+      const start = await minute();
+      const before = await view();
+      await payFor(pool, b, await checkout(pool, b, [p], { [s.companyId]: "STANDARD" }));
+      const during = await view();
+      if ((await minute()) !== start) continue;
+      expect(before).toContain("NO_ROOM_IN_HUB");
+      expect(during).toBe(before);
+      settled = true;
+    }
+    expect(settled).toBe(true);
   });
 });
