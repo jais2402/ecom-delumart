@@ -11,6 +11,8 @@ export interface PurchasesSwitchItem {
   enabled: boolean;
   updatedAt: string | null;
   offByReconciliation: boolean;
+  /** Why: the books did not balance, or the reconciliation itself kept failing. Absent in an older answer. */
+  offReason?: "MISMATCH" | "RUN_FAILED" | null;
 }
 
 export interface ReconciliationRunItem {
@@ -75,6 +77,9 @@ export function totalRows(run: ReconciliationRunItem): { key: string; label: str
 export function bannerText(purchases: PurchasesSwitchItem | undefined): string | null {
   if (!purchases || purchases.enabled || !purchases.offByReconciliation) return null;
   const since = purchases.updatedAt ? ` (${formatWhen(purchases.updatedAt)})` : "";
+  if (purchases.offReason === "RUN_FAILED") {
+    return `Purchases are switched off because the daily reconciliation failed several runs in a row${since} and could not check the books. Find out why it fails (the Vercel log of /api/cron/reconcile, the database), then turn purchases back on on the Reconciliation page.`;
+  }
   return `Purchases are switched off because the daily reconciliation found a mismatch${since}. The Reconciliation page says which identity broke. Repair the books, then turn purchases back on there.`;
 }
 
@@ -87,8 +92,8 @@ export interface ReconciliationStanding {
 /** The banner when the daily reconciliation has gone quiet; null otherwise. */
 export function staleBannerText(r: ReconciliationStanding | undefined): string | null {
   if (r?.status !== "stale") return null;
-  const since = r.lastRunAt ? ` since ${formatWhen(r.lastRunAt)}` : "";
-  return `The daily reconciliation has not run${since}. Nothing is checking the books until it does: check that the daily jobs are running.`;
+  const since = r.lastRunAt ? ` since ${formatWhen(r.lastRunAt)}` : " since it was installed";
+  return `The daily reconciliation has not run${since}. Nothing is checking the books until it does: check that the cron job /api/cron/reconcile is scheduled in Vercel (apps/web/vercel.json) and that CRON_SECRET and JOBS_SIGNING_KEY are set.`;
 }
 
 /** "an hour", "30 minutes", "a day": a whole number of seconds in the words a person would use. */

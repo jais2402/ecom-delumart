@@ -16,5 +16,7 @@ export async function runReconciliation(): Promise<ReconciliationStepResult> {
   return reconciliationStep(pool, {
     lockTimeout: SERVER_CONFIG.reconciliation.lockTimeout,
     statementTimeout: SERVER_CONFIG.reconciliation.statementTimeout,
+    markerLockTimeout: SERVER_CONFIG.reconciliation.lockTimeout,
+    markerStatementTimeout: SERVER_CONFIG.reconciliation.markerStatementTimeout,
   });
 }

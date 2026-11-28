@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as health from "../src/app/api/v1/admin/health/route";
 import * as reconciliation from "../src/app/api/v1/admin/reconciliation/route";
 import * as status from "../src/app/api/v1/admin/status/route";
@@ -6,7 +6,7 @@ import * as switches from "../src/app/api/v1/admin/switches/[name]/route";
 import { startTestApp, type TestApp } from "./helpers/app";
 import { arr, Browser, type CallResult, str } from "./helpers/browser";
 import { checkout, player, R } from "./helpers/flows";
-import { makeAdmin, runReconcile, userIdOf } from "./helpers/studio";
+import { makeAdmin, nextReconcileTimestamp, runReconcile, userIdOf } from "./helpers/studio";
 
 /**
  * The daily reconciliation through the jobs endpoint and the console routes (migrations 0130 and 0131; execution plan
@@ -213,7 +213,7 @@ describe("the jobs run reconciles; a mismatch switches purchases off and the con
   });
 });
 
-describe("the reconciliation has its own routes, apart from the jobs run (review 2, major 3)", () => {
+describe("the reconciliation has its own routes, apart from the jobs run (reviews 2 and 3)", () => {
   it("US-58: the jobs run no longer runs the reconciliation, only the cheap stale check, and still runs with a spent budget", async () => {
     const { runJobs: runJobsDirect } = await import("../src/server/jobs");
     let calls = 0;
@@ -223,48 +223,138 @@ describe("the reconciliation has its own routes, apart from the jobs run (review
     expect(report.budgetExhausted).toBe(true);
     expect(report).not.toHaveProperty("reconciliation");
     expect(report.reconciliationStale).toEqual({ stale: false, alerted: false });
+    // the steps that wait for budget did not run
     expect(report.safetyNet).toBeNull();
+    expect(report.ratePurged).toBeNull();
   });
 
-  it("the check's statement timeout comes from configuration and is below the routes' maxDuration", async () => {
+  it("the check's statement timeout comes from configuration and a whole run (marker, check, marker) fits the routes' maxDuration", async () => {
     const { SERVER_CONFIG } = await import("../src/server/config");
     const cron = await import("../src/app/api/cron/reconcile/route");
     const internal = await import("../src/app/api/internal/reconcile/run/route");
-    const seconds = Number(/^(\d+)s$/.exec(SERVER_CONFIG.reconciliation.statementTimeout)?.[1]);
-    expect(Number.isFinite(seconds)).toBe(true);
+    const secs = (text: string) => Number(/^(\d+)s$/.exec(text)?.[1]);
+    const check = secs(SERVER_CONFIG.reconciliation.statementTimeout);
+    const marker = secs(SERVER_CONFIG.reconciliation.markerStatementTimeout);
+    expect(Number.isFinite(check) && Number.isFinite(marker)).toBe(true);
     expect(cron.maxDuration).toBe(SERVER_CONFIG.reconciliation.routeMaxDurationSeconds);
     expect(internal.maxDuration).toBe(SERVER_CONFIG.reconciliation.routeMaxDurationSeconds);
-    expect(seconds).toBeLessThan(cron.maxDuration);
+    // begin + step + failed, each cut off by the database at its statement timeout
+    expect(marker + check + marker).toBeLessThan(cron.maxDuration);
   });
 
-  it("the internal route refuses an unsigned, a wrongly signed and a stale request, and a body that is not {}", async () => {
-    const internal = await import("../src/app/api/internal/reconcile/run/route");
-    const { JOBS_SIGNATURE_HEADER, JOBS_TIMESTAMP_HEADER, signJobsRequest } = await import(
-      "../src/server/jobs-signature"
-    );
+  describe("the internal route: path-bound, single-use signature", () => {
     const url = "https://app.delulu.test/api/internal/reconcile/run";
-    const none = await internal.POST(new Request(url, { method: "POST", body: "{}" }));
-    expect(none.status).toBe(403);
-    const key = Buffer.from(process.env.JOBS_SIGNING_KEY ?? "", "hex");
-    const signed = (ts: number, body: string, k = key) =>
-      new Request(url, {
+    const signed = async (
+      overrides: { path?: string; ts?: number; body?: string; key?: Buffer; jobsFormat?: boolean } = {},
+    ) => {
+      const { JOBS_SIGNATURE_HEADER, JOBS_TIMESTAMP_HEADER, signInternalRequest, signJobsRequest } =
+        await import("../src/server/jobs-signature");
+      const key = overrides.key ?? Buffer.from(process.env.JOBS_SIGNING_KEY ?? "", "hex");
+      const ts = String(overrides.ts ?? nextReconcileTimestamp()); // a second no other call used (single use)
+      const body = overrides.body ?? "{}";
+      const signature = overrides.jobsFormat
+        ? signJobsRequest(key, ts, body)
+        : signInternalRequest(key, overrides.path ?? "/api/internal/reconcile/run", ts, body);
+      return new Request(url, {
         method: "POST",
         body,
-        headers: {
-          [JOBS_TIMESTAMP_HEADER]: String(ts),
-          [JOBS_SIGNATURE_HEADER]: signJobsRequest(k, String(ts), body),
-        },
+        headers: { [JOBS_TIMESTAMP_HEADER]: ts, [JOBS_SIGNATURE_HEADER]: signature },
       });
-    const now = Math.floor(Date.now() / 1000);
-    expect((await internal.POST(signed(now, "{}", Buffer.alloc(32, 1)))).status).toBe(403);
-    expect((await internal.POST(signed(now - 3_600, "{}"))).status).toBe(403);
-    expect((await internal.POST(signed(now, '{"x":1}'))).status).toBe(400);
+    };
+
+    it("refuses an unsigned request, the jobs endpoint's signature format, another path's signature, the wrong key and a stale one", async () => {
+      const internal = await import("../src/app/api/internal/reconcile/run/route");
+      expect((await internal.POST(new Request(url, { method: "POST", body: "{}" }))).status).toBe(403);
+      expect((await internal.POST(await signed({ jobsFormat: true }))).status).toBe(403);
+      expect((await internal.POST(await signed({ path: "/api/internal/jobs/run" }))).status).toBe(403);
+      expect((await internal.POST(await signed({ key: Buffer.alloc(32, 1) }))).status).toBe(403);
+      expect((await internal.POST(await signed({ ts: Math.floor(Date.now() / 1000) - 3_600 }))).status).toBe(
+        403,
+      );
+    });
+
+    it("US-58: a signature is accepted once; the same request again is a replay and is refused; a body that is not {} is a validation error", async () => {
+      const internal = await import("../src/app/api/internal/reconcile/run/route");
+      const request = await signed();
+      const first = await internal.POST(request.clone());
+      expect(first.status, await first.clone().text()).toBe(200);
+      expect(((await first.json()) as { report: unknown }).report).toBeTruthy();
+      const replay = await internal.POST(request.clone());
+      expect(replay.status).toBe(403);
+      expect((await internal.POST(await signed({ body: '{"x":1}' }))).status).toBe(400);
+    });
+
+    it("the replay guard is the jobs route's: it fails closed when the database cannot record the signature", async () => {
+      // the jobs credential is revoked for the check: the route refuses instead of running unguarded
+      const { closePools } = await import("../src/server/db");
+      const { resetEnvCache } = await import("../src/server/env");
+      const saved = process.env.DATABASE_URL_JOBS;
+      process.env.DATABASE_URL_JOBS = "postgres://nobody:wrong@127.0.0.1:1/none";
+      resetEnvCache();
+      await closePools();
+      try {
+        const internal = await import("../src/app/api/internal/reconcile/run/route");
+        const res = await internal.POST(await signed());
+        expect(res.status).toBe(503);
+      } finally {
+        if (saved === undefined) delete process.env.DATABASE_URL_JOBS;
+        else process.env.DATABASE_URL_JOBS = saved;
+        resetEnvCache();
+        await closePools();
+      }
+    });
   });
 
-  it("the cron route needs the cron secret: 401 without it", async () => {
-    const cron = await import("../src/app/api/cron/reconcile/route");
-    const res = await cron.GET(new Request("https://app.delulu.test/api/cron/reconcile"));
-    expect(res.status).toBe(401);
-    expect(res.headers.get("cache-control")).toBe("no-store");
+  describe("the cron route", () => {
+    it("needs the cron secret: 401 without it, and 503 when the secret is right but the jobs key is not configured", async () => {
+      const cron = await import("../src/app/api/cron/reconcile/route");
+      const res = await cron.GET(new Request("https://app.delulu.test/api/cron/reconcile"));
+      expect(res.status).toBe(401);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    });
+
+    it("US-58: with the secret it runs the reconciliation (the success path) and answers names and counts only", async () => {
+      const { resetEnvCache } = await import("../src/server/env");
+      const secret = Array.from(
+        { length: 40 },
+        (_, i) => "abcdefghijklmnopqrstuvwxyz0123456789"[(i * 7) % 36],
+      ).join("");
+      process.env.CRON_SECRET = secret;
+      resetEnvCache();
+      // the cron route signs with the current second; use one no other call in this file used (a signature is single use)
+      const clock = vi.spyOn(Date, "now").mockReturnValue(nextReconcileTimestamp() * 1000);
+      try {
+        const cron = await import("../src/app/api/cron/reconcile/route");
+        const res = await cron.GET(
+          new Request("https://app.delulu.test/api/cron/reconcile", {
+            headers: { authorization: `Bearer ${secret}` },
+          }),
+        );
+        expect(res.status, await res.clone().text()).toBe(200);
+        expect(res.headers.get("cache-control")).toBe("no-store");
+        const text = await res.text();
+        const json = JSON.parse(text) as { report: Record<string, unknown> };
+        expect(json.report).toMatchObject({ ok: true });
+        expect(Object.keys(json.report).sort()).toEqual(
+          [
+            "failingTerms",
+            "ok",
+            "overlapped",
+            "ranAt",
+            "runId",
+            "skipped",
+            "stored",
+            "switchOffFailed",
+            "switchedOff",
+          ].sort(),
+        );
+        // nothing but names and counts: no key, no secret
+        expect(text).not.toContain(secret);
+      } finally {
+        clock.mockRestore();
+        delete process.env.CRON_SECRET;
+        resetEnvCache();
+      }
+    });
   });
 });

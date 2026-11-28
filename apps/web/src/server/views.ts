@@ -810,6 +810,7 @@ export function adminStatusView(s: AdminStatus) {
       enabled: s.purchases.enabled,
       updatedAt: isoOrNull(s.purchases.updatedAt),
       offByReconciliation: s.purchases.offByReconciliation,
+      offReason: s.purchases.offReason,
     },
     // 0133: where the newest reconciliation run stands (the console banner shows `stale`)
     reconciliation: { status: s.reconciliation.status, lastRunAt: s.reconciliation.lastRunAt },

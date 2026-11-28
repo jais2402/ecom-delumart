@@ -1,19 +1,28 @@
 import { DomainError } from "@delulu/core";
+import { acceptJobsRequest } from "@delulu/db/runtime";
 import { z } from "zod";
 import { SERVER_CONFIG } from "@/server/config";
+import { RECONCILE_PATH } from "@/server/cron";
+import { jobsPool } from "@/server/db";
 import { env } from "@/server/env";
 import { errorResponse, RequestError } from "@/server/http";
-import { checkJobsSignature, JOBS_SIGNATURE_HEADER, JOBS_TIMESTAMP_HEADER } from "@/server/jobs-signature";
+import {
+  checkJobsSignature,
+  JOBS_SIGNATURE_HEADER,
+  JOBS_TIMESTAMP_HEADER,
+  jobsSignatureHash,
+} from "@/server/jobs-signature";
 import { runReconciliation } from "@/server/reconcile";
 
 /**
- * POST /api/internal/reconcile/run: one daily reconciliation run (migrations 0130 to 0133, docs/decisions.md #22), apart
- * from the jobs run so it can never use up the jobs budget. Authenticated ONLY by the jobs HMAC signature (JOBS_SIGNING_KEY,
- * headers x-delulu-timestamp and x-delulu-signature, within 60 seconds); no session, cookie or CSRF token is read. There is
- * no replay guard: a replayed request only starts another run, which is idempotent (a clean recent run is skipped, an
- * overlapping run is skipped, a repeated mismatch stores nothing new). Body: {}. Answers {report} (names and counts only);
- * 403 for any signature problem; 503 when the server has no jobs key or credential; a run that failed or timed out is
- * recorded by the database (alert, and purchases off after enough in a row) and answered 503 BUSY.
+ * POST /api/internal/reconcile/run: one daily reconciliation run (migrations 0130 to 0134, docs/decisions.md #22), apart
+ * from the jobs run so it can never use up the jobs budget. Authenticated ONLY by an HMAC signature (JOBS_SIGNING_KEY, headers
+ * x-delulu-timestamp and x-delulu-signature, within 60 seconds) over "<path>\n<timestamp>.<raw body>": the path is part of the
+ * signed string, so a jobs signature is useless here and this one is useless on the jobs route. A signature is accepted ONCE
+ * (the database records its SHA-256, as for the jobs route) and the request is refused when the replay guard cannot be
+ * reached (fail closed). No session, cookie or CSRF token is read. Body: {}. Answers {report} (names and counts only); 403
+ * for any signature problem or a replay; 503 when the server has no jobs key or credential, or the replay guard is down; a
+ * run that failed or timed out is recorded by the database (alert, and purchases off after enough in a row) and answered 503.
  */
 // the check's statement timeout (SERVER_CONFIG.reconciliation, 50 s) is below this
 export const maxDuration = 60;
@@ -36,8 +45,22 @@ export async function POST(request: Request): Promise<Response> {
       body: text,
       nowMs: Date.now(),
       maxAgeSeconds: SERVER_CONFIG.jobs.signatureMaxAgeSeconds,
+      path: RECONCILE_PATH,
     });
     if (problem !== null) throw new DomainError("FORBIDDEN", "Signature refused.");
+    const pool = jobsPool();
+    if (pool === null) throw new DomainError("MAINTENANCE", "The reconciliation has no database credential.");
+    let first: boolean;
+    try {
+      first = await acceptJobsRequest(pool, {
+        signatureHash: jobsSignatureHash(request.headers.get(JOBS_SIGNATURE_HEADER) ?? ""),
+        requestAt: new Date(Number(request.headers.get(JOBS_TIMESTAMP_HEADER)) * 1000),
+      });
+    } catch {
+      // fail closed: without the replay guard nothing runs
+      throw new DomainError("MAINTENANCE", "The reconciliation is unavailable right now.");
+    }
+    if (!first) throw new DomainError("FORBIDDEN", "Signature refused.");
     let json: unknown = {};
     if (text.trim() !== "") {
       try {

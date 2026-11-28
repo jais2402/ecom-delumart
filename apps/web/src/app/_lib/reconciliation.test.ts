@@ -95,9 +95,27 @@ describe("US-58: the console banner for a reconciliation that has gone quiet", (
     expect(staleBannerText({ status: "stale", lastRunAt: "2026-11-26T03:00:00Z" })).toMatch(
       /has not run since .*Nothing is checking the books/,
     );
-    expect(staleBannerText({ status: "stale", lastRunAt: null })).toMatch(/has not run\./);
+    expect(staleBannerText({ status: "stale", lastRunAt: null })).toMatch(
+      /has not run since it was installed/,
+    );
+    // it points at the cron job and the two settings that make it run
+    expect(staleBannerText({ status: "stale", lastRunAt: null })).toMatch(
+      /\/api\/cron\/reconcile.*CRON_SECRET/,
+    );
     for (const status of ["ok", "mismatch", "never"] as const)
       expect(staleBannerText({ status, lastRunAt: null }), status).toBeNull();
     expect(staleBannerText(undefined)).toBeNull();
+  });
+});
+
+describe("US-58: the purchases-off banner says why", () => {
+  it("a failing reconciliation is worded differently from a mismatch", async () => {
+    const { bannerText } = await import("./reconciliation");
+    const off = { enabled: false, updatedAt: "2026-11-28T03:00:00Z", offByReconciliation: true };
+    expect(bannerText({ ...off, offReason: "RUN_FAILED" })).toMatch(
+      /failed several runs in a row.*could not check the books/,
+    );
+    expect(bannerText({ ...off, offReason: "MISMATCH" })).toMatch(/found a mismatch/);
+    expect(bannerText({ ...off, offReason: null })).toMatch(/found a mismatch/);
   });
 });

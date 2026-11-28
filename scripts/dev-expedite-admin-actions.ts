@@ -100,8 +100,9 @@ try {
 
   // the reconciliation is its own route (apart from the jobs run): run it too, signed the same way
   const reconcileTimestamp = String(Math.floor(Date.now() / 1000));
+  // the reconcile route signs its PATH too: "<path>\n<timestamp>.<body>"
   const reconcileSignature = createHmac("sha256", jobsKey())
-    .update(`${reconcileTimestamp}.${body}`)
+    .update(`/api/internal/reconcile/run\n${reconcileTimestamp}.${body}`)
     .digest("hex");
   const reconcile = await fetch(`${BASE_URL}/api/internal/reconcile/run`, {
     method: "POST",

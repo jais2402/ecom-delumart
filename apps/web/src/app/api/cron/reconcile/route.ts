@@ -1,5 +1,5 @@
 import { POST as reconcileRoute } from "@/app/api/internal/reconcile/run/route";
-import { cronAuthorized, signedInternalRequest } from "@/server/cron";
+import { cronAuthorized, signedReconcileRequest } from "@/server/cron";
 import { env } from "@/server/env";
 
 /**
@@ -27,9 +27,7 @@ export async function GET(request: Request): Promise<Response> {
       headers: NO_STORE,
     });
   }
-  const response = await reconcileRoute(
-    signedInternalRequest(appOrigin, "/api/internal/reconcile/run", jobsSigningKey, Date.now()),
-  );
+  const response = await reconcileRoute(signedReconcileRequest(appOrigin, jobsSigningKey, Date.now()));
   // names and counts only
   return new Response(await response.text(), { status: response.status, headers: NO_STORE });
 }

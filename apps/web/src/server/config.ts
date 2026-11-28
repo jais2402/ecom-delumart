@@ -245,6 +245,11 @@ export const SERVER_CONFIG = {
     /** A lock held by a purchase or an admin change is waited for this long (the switch-off lock only). */
     lockTimeout: "2s",
     statementTimeout: "50s",
+    /**
+     * The two short transactions around the check (the STARTED marker and a recorded failure). A run's worst case is
+     * marker + check + marker statement time, and that sum must stay below `routeMaxDurationSeconds` (a test checks).
+     */
+    markerStatementTimeout: "3s",
     /** The routes' maxDuration in seconds (they export the same literal; a test compares). */
     routeMaxDurationSeconds: 60,
   },
