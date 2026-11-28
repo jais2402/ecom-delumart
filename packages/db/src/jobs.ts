@@ -248,8 +248,10 @@ export async function membershipExpiryStep(pool: Pool, limit = 200): Promise<Mem
 }
 
 export interface ReconciliationStepResult {
-  /** The last run was ok and younger than the interval: nothing was checked or stored. */
+  /** Nothing was checked: the last run was ok and younger than the interval, or another run held the turn. */
   skipped: boolean;
+  /** Another run was checking at the same moment (this one did not wait and is not a failure). */
+  overlapped: boolean;
   /** A run record was written (a repeat of the same mismatch inside the interval is checked but not stored). */
   stored: boolean;
   ok: boolean;
@@ -272,33 +274,61 @@ export interface ReconciliationStepOptions {
 }
 
 /**
- * The reconciliation.daily step (migrations 0130 and 0132): judges the books in one snapshot, stores an append-only run
- * record and, on a mismatch, turns the purchases switch OFF (audited, never on), writes one outbox alert and reports the
- * failing identities by name. Idempotent and safe under concurrent runs (they take turns); a clean run is skipped while
- * the last one is younger than the configured interval; a repeated mismatch is stored at most once per interval, but the
- * switch-off is re-attempted on every run. The lock and statement timeouts come from the caller's configuration.
+ * The daily reconciliation (migrations 0130 to 0133), three short transactions: a committed STARTED marker (and a record of
+ * any earlier attempt that never finished); the check, which judges the books in one snapshot, stores an append-only run
+ * record and, on a mismatch, turns the purchases switch OFF (audited, never on) with one outbox alert; and, only if the
+ * check threw or timed out, a new transaction that records the failure (alert; after enough failures in a row purchases are
+ * switched off as for a mismatch). Concurrent runs take turns without waiting (an overlapping run is skipped, not failed);
+ * a clean run is skipped while the last one is younger than the configured interval; a repeated mismatch is stored at most
+ * once per interval, but the switch-off is re-attempted on every run. The check's lock and statement timeouts come from the
+ * caller's configuration. Throws when the check failed (after recording that).
  */
 export async function reconciliationStep(
   pool: Pool,
   options: ReconciliationStepOptions = {},
 ): Promise<ReconciliationStepResult> {
-  const r = await asJobs(
-    pool,
-    (c) =>
-      one<{
-        skipped: boolean;
-        stored?: boolean;
-        ok: boolean;
-        runId?: string | null;
-        ranAt: string;
-        failingTerms?: ReconciliationTerm[];
-        switchedOff?: boolean;
-        switchOffFailed?: boolean;
-      }>(c, "SELECT core.reconciliation_step() AS r", []),
-    options,
+  // 1. a committed marker (and any earlier attempt that never finished is recorded as lost, with its alert)
+  const begun = await asJobs(pool, (c) =>
+    one<{ attemptId: string; lost: number }>(c, "SELECT core.reconciliation_begin() AS r", []),
   );
+  let r: {
+    skipped: boolean;
+    overlapped?: boolean;
+    stored?: boolean;
+    ok: boolean;
+    runId?: string | null;
+    ranAt: string;
+    failingTerms?: ReconciliationTerm[];
+    switchedOff?: boolean;
+    switchOffFailed?: boolean;
+  };
+  try {
+    // 2. the check, with its own timeouts (the raw database error is kept: a timeout and any other error are different codes)
+    r = await withTransaction(
+      pool,
+      (c) => one<typeof r>(c, "SELECT core.reconciliation_step($1) AS r", [begun.attemptId]),
+      {
+        role: "app_jobs",
+        lockTimeout: options.lockTimeout ?? "2s",
+        statementTimeout: options.statementTimeout ?? "30s",
+      },
+    );
+  } catch (error) {
+    // 3. the failure, recorded from a new transaction (it alerts, and after enough failures in a row switches purchases
+    // off); if even that cannot be written, the next run records this attempt as lost
+    const code = (error as { code?: unknown }).code === "57014" ? "TIMEOUT" : "ERROR";
+    try {
+      await asJobs(pool, (c) =>
+        one<unknown>(c, "SELECT core.reconciliation_failed($1, $2) AS r", [begun.attemptId, code]),
+      );
+    } catch {
+      // recorded by the next reconciliation_begin as LOST
+    }
+    throw mapCommandError(error);
+  }
   return {
     skipped: r.skipped === true,
+    overlapped: r.overlapped === true,
     stored: r.stored === true,
     ok: r.ok === true,
     runId: r.runId ?? null,
@@ -307,4 +337,12 @@ export async function reconciliationStep(
     switchedOff: r.switchedOff === true,
     switchOffFailed: r.switchOffFailed === true,
   };
+}
+
+/** One outbox alert per episode in which the newest reconciliation run is older than the stale threshold; no scan. */
+export async function reconciliationStaleCheck(pool: Pool): Promise<{ stale: boolean; alerted: boolean }> {
+  const r = await asJobs(pool, (c) =>
+    one<{ stale: boolean; alerted: boolean }>(c, "SELECT core.reconciliation_stale_check() AS r", []),
+  );
+  return { stale: r.stale === true, alerted: r.alerted === true };
 }

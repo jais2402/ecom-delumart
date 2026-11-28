@@ -36,6 +36,10 @@ describe("daily reconciliation terms (execution plan step 10, PRD R16)", () => {
         "ISSUED_UNITS_MATCH_ORDERS",
         "ONE_OUTCOME_PER_PAYMENT",
         "ONE_JOURNAL_PER_PAYMENT",
+        "JOURNALS_HAVE_ONE_RECORD",
+        "JOURNAL_LEGS_MATCH_RECORDS",
+        "ORDER_ARITHMETIC",
+        "RUN_FAILED",
       ]),
     );
   });

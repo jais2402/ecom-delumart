@@ -39,11 +39,25 @@ export const RECONCILIATION_TERMS = [
     label:
       "Every journal that mints or sinks money, or compensates, reverses or retires, has its record or an audit row",
   },
+  {
+    name: "JOURNALS_HAVE_ONE_RECORD",
+    label: "Every grant, membership, registration and purchase journal has exactly one backing record",
+  },
+  {
+    name: "JOURNAL_LEGS_MATCH_RECORDS",
+    label:
+      "The people paid or charged in those journals are exactly the record's person, for the record's amount",
+  },
   { name: "PURCHASE_JOURNALS_HAVE_ORDERS", label: "Every purchase journal belongs to an order" },
   {
     name: "ORDERS_MATCH_POSTINGS",
     label:
       "Each order's buyer debit equals its total and each seller's credit equals its net, to that seller",
+  },
+  {
+    name: "ORDER_ARITHMETIC",
+    label:
+      "Each order's total, seller net and list price follow from their parts (discounts, fee, delivery, lines)",
   },
   { name: "STOCK_MATCHES_UNITS", label: "Stock counts equal the units that are available" },
   {
@@ -61,6 +75,10 @@ export const RECONCILIATION_TERMS = [
   {
     name: "ONE_JOURNAL_PER_PAYMENT",
     label: "Every successful payment has exactly one journal of the right kind",
+  },
+  {
+    name: "RUN_FAILED",
+    label: "The reconciliation itself failed several runs in a row and could not check the books",
   },
   { name: "UNEXPLAINED", label: "The supply identity failed on a term this list does not name" },
 ] as const;

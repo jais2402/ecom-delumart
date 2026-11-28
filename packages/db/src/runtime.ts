@@ -165,6 +165,7 @@ export {
   purgeIdempotencyRecords,
   purgeRateCounters,
   type ReconciliationStepResult,
+  reconciliationStaleCheck,
   reconciliationStep,
   rollupAnalytics,
   type SafetyNetResult,

@@ -3366,9 +3366,13 @@ describe("money attacks (security review)", () => {
         "core.phone_holds_expired(integer)",
         "core.purge_idempotency_records()",
         "core.rate_purge(interval)", // fifth review (0031): expired rate counter windows
-        // 0130: the daily reconciliation (judges the books itself as the owner; the identity's own grant to the jobs
-        // role was revoked; the only thing it can change is the purchases switch, OFF, with an audit row)
-        "core.reconciliation_step()",
+        // 0130 and 0133: the daily reconciliation, in three short transactions (a marker, the check, a recorded failure)
+        // and the stale check: they judge the books as the owner; the identity's own grant to the jobs role was revoked;
+        // the only switch they can change is purchases, OFF, with an audit row
+        "core.reconciliation_begin()",
+        "core.reconciliation_failed(uuid,text)",
+        "core.reconciliation_stale_check()",
+        "core.reconciliation_step(uuid)",
         // 0036: the screening job reads the queue and applies its verdicts
         "core.screening_apply(uuid,uuid,text,jsonb)",
         "core.screening_pending(integer)",

@@ -779,6 +779,8 @@ export interface AdminStatus {
   publication: { enabled: boolean; updatedAt: Date | null };
   /** The purchases switch, and whether the daily reconciliation turned it off (0131). */
   purchases: { enabled: boolean; updatedAt: Date | null; offByReconciliation: boolean };
+  /** Where the newest reconciliation run stands (0133): `stale` when the job has stopped running. */
+  reconciliation: { status: "ok" | "mismatch" | "stale" | "never"; lastRunAt: string | null };
   moderationOverdue: ModerationOverdue;
   /**
    * Submissions stuck in SCREENING (seventh review, 0057): `count` older than the threshold, the
@@ -808,12 +810,17 @@ export async function adminStatus(pool: Pool, input: Session): Promise<AdminStat
   );
   const p = (r.publication ?? {}) as Json;
   const pu = (r.purchases ?? {}) as Json;
+  const rc = (r.reconciliation ?? {}) as Json;
   return {
     publication: { enabled: p.enabled === true, updatedAt: p.updatedAt ? date(p.updatedAt) : null },
     purchases: {
       enabled: pu.enabled === true,
       updatedAt: pu.updatedAt ? date(pu.updatedAt) : null,
       offByReconciliation: pu.offByReconciliation === true,
+    },
+    reconciliation: {
+      status: rc.status === "ok" || rc.status === "mismatch" || rc.status === "stale" ? rc.status : "never",
+      lastRunAt: typeof rc.lastRunAt === "string" ? rc.lastRunAt : null,
     },
     moderationOverdue: moderationOverdueOf(r.moderationOverdue),
     screeningStalled: moderationOverdueOf(r.screeningStalled),

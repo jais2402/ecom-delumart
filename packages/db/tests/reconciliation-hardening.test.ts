@@ -67,7 +67,7 @@ describe("reconciliation: failing closed and throttled (migration 0132)", () => 
           ok: false,
           stored: true,
           switchedOff: true,
-          failingTerms: ["MEMBERSHIP_PRICES"],
+          failingTerms: ["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"],
         });
         const rows0 = await runs();
         const alerts0 = await alerts();
@@ -92,7 +92,7 @@ describe("reconciliation: failing closed and throttled (migration 0132)", () => 
         try {
           const fourth = await reconciliationStep(pool);
           expect(fourth).toMatchObject({ stored: true, switchedOff: false });
-          expect(fourth.failingTerms).toEqual(["MEMBERSHIP_PRICES", "GRANTS"]);
+          expect(fourth.failingTerms).toEqual(["MEMBERSHIP_PRICES", "GRANTS", "JOURNAL_LEGS_MATCH_RECORDS"]);
           expect(await runs()).toBe(rows0 + 2);
         } finally {
           await grant(-1);
@@ -144,7 +144,7 @@ describe("reconciliation: failing closed and throttled (migration 0132)", () => 
           stored: true,
           switchedOff: false,
           switchOffFailed: true,
-          failingTerms: ["MEMBERSHIP_PRICES"],
+          failingTerms: ["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"],
         });
         expect(await runs()).toBe(rows0 + 1);
         expect(await purchasesOn()).toBe(true);
@@ -225,31 +225,36 @@ describe("reconciliation: failing closed and throttled (migration 0132)", () => 
     });
   });
 
-  describe("minor 3: the run's time is taken after the lock", () => {
-    it("US-58: a run that waited for another run's lock is stamped after the wait", async () => {
+  describe("minor 5 (round 2): an overlapping run takes turns without waiting", () => {
+    it("US-58: while another run holds the turn-taking lock this run returns at once as skipped (overlapped), stores nothing and is not a failure", async () => {
       const holder = new pg.Client({ connectionString: db.url });
       await holder.connect();
       try {
         await holder.query("BEGIN");
-        // the turn-taking lock of core.lock_actor: a row of core.actor_lock
+        // the turn-taking lock: a row of core.actor_lock
         await holder.query(
           "INSERT INTO core.actor_lock (kind, subject) VALUES ('core.reconciliation', '00000000-0000-0000-0000-000000000000') ON CONFLICT DO NOTHING",
         );
         await holder.query(
           "SELECT 1 FROM core.actor_lock WHERE kind = 'core.reconciliation' AND subject = '00000000-0000-0000-0000-000000000000' FOR UPDATE",
         );
-        await pool.query(
-          `INSERT INTO core.config_version (values, effective_from, note)
-           SELECT values || '{"reconciliation_min_interval_seconds":"0"}'::jsonb, now() - interval '1 second', 'test'
-             FROM core.config_version ORDER BY id DESC LIMIT 1`,
+        const rows0 = await runs();
+        const failures0 = await n(
+          "SELECT count(*) AS n FROM core.reconciliation_event WHERE kind = 'FAILED'",
         );
-        const waiting = reconciliationStep(pool, { lockTimeout: "5s" });
-        await new Promise((r) => setTimeout(r, 700));
-        const released = Date.now();
-        await holder.query("COMMIT");
-        const result = await waiting;
-        expect(result.stored).toBe(true);
-        expect(Date.parse(result.ranAt)).toBeGreaterThanOrEqual(released - 50);
+        const t0 = Date.now();
+        const result = await reconciliationStep(pool, { lockTimeout: "5s" });
+        expect(Date.now() - t0).toBeLessThan(2_000); // it did not wait for the 5 s lock timeout
+        expect(result).toMatchObject({ skipped: true, overlapped: true, stored: false });
+        expect(await runs()).toBe(rows0);
+        expect(await n("SELECT count(*) AS n FROM core.reconciliation_event WHERE kind = 'FAILED'")).toBe(
+          failures0,
+        );
+        // its attempt is finished as OVERLAP: it will not be recorded as lost later
+        const { rows } = await pool.query<{ code: string }>(
+          "SELECT code FROM core.reconciliation_event WHERE kind = 'FINISHED' ORDER BY id DESC LIMIT 1",
+        );
+        expect(rows[0]?.code).toBe("OVERLAP");
       } finally {
         await holder.query("ROLLBACK").catch(() => undefined);
         await holder.end();

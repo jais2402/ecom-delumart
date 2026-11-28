@@ -267,7 +267,7 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
       await whilePlanted(
         ["UPDATE core.membership SET price_paise = price_paise + 1 WHERE user_id = $1", [u.userId]],
         ["UPDATE core.membership SET price_paise = price_paise - 1 WHERE user_id = $1", [u.userId]],
-        () => detectedAndSwitchedOffOnce(["MEMBERSHIP_PRICES"]),
+        () => detectedAndSwitchedOffOnce(["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"]),
       );
     });
 
@@ -281,7 +281,7 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
       await whilePlanted(
         ["UPDATE ledger.grant_record SET amount = amount + 1 WHERE id = $1", [gid]],
         ["UPDATE ledger.grant_record SET amount = amount - 1 WHERE id = $1", [gid]],
-        () => detectedAndSwitchedOffOnce(["GRANTS"]),
+        () => detectedAndSwitchedOffOnce(["GRANTS", "JOURNAL_LEGS_MATCH_RECORDS"]),
       );
     });
 
@@ -331,7 +331,11 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
         ),
       );
       try {
-        expect((await step()).failingTerms).toEqual(["MEMBERSHIP_PRICES", "GRANTS"]);
+        expect((await step()).failingTerms).toEqual([
+          "MEMBERSHIP_PRICES",
+          "GRANTS",
+          "JOURNAL_LEGS_MATCH_RECORDS",
+        ]);
         expect(await offAudits()).toBe(audits0 + 1);
         expect(await alerts()).toBe(alerts0 + 1);
         // the grant record is repaired: the problem changes to one term, which is new news
@@ -341,10 +345,10 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
             [u.userId],
           ),
         );
-        expect((await step()).failingTerms).toEqual(["MEMBERSHIP_PRICES"]);
+        expect((await step()).failingTerms).toEqual(["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"]);
         expect(await offAudits()).toBe(audits0 + 1);
         expect(await alerts()).toBe(alerts0 + 2);
-        expect((await step()).failingTerms).toEqual(["MEMBERSHIP_PRICES"]);
+        expect((await step()).failingTerms).toEqual(["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"]);
         expect(await alerts()).toBe(alerts0 + 2);
       } finally {
         await plant(pool, (c) =>
@@ -390,7 +394,7 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
           expect(a?.target_type).toBe("system_switch");
           expect(a?.target_id).toBe("purchases");
           expect(a?.reason).toContain("MEMBERSHIP_PRICES");
-          expect(a?.detail.terms).toEqual(["MEMBERSHIP_PRICES"]);
+          expect(a?.detail.terms).toEqual(["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"]);
           expect(a?.detail.runId).toBe(r.runId);
           // the row links to the one before it and its hash recomputes
           const expected = createHash("sha256")
@@ -493,7 +497,7 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
             "runId",
             "terms",
           ]);
-          expect(rows[0]?.payload.terms).toEqual(["MEMBERSHIP_PRICES"]);
+          expect(rows[0]?.payload.terms).toEqual(["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"]);
           expect(JSON.stringify(rows[0]?.payload)).not.toContain(u.userId);
         },
       );
@@ -502,7 +506,9 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
 
   // ------------------------------------------------------------------ concurrency
   describe("concurrent runs", () => {
-    it("US-58: ten runs at once on a broken book store ten records, switch purchases off once, audit once, alert once", async () => {
+    const MEMBERSHIP_TERMS = "MEMBERSHIP_PRICES,JOURNAL_LEGS_MATCH_RECORDS";
+    /** Ten runs at once on a broken book: overlapping ones are skipped without waiting; one switches off, audits, alerts. */
+    async function tenAtOnceOnABrokenBook(expectRows: (stored: number) => void) {
       const u = await user(pool);
       await buyMembershipFor(pool, u);
       const runs0 = await runCount();
@@ -513,14 +519,38 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
         ["UPDATE core.membership SET price_paise = price_paise - 1 WHERE user_id = $1", [u.userId]],
         async () => {
           const results = await Promise.all(Array.from({ length: 10 }, () => step()));
-          expect(results.every((r) => !r.ok && r.failingTerms.join() === "MEMBERSHIP_PRICES")).toBe(true);
+          // a run that overlapped another was skipped, never failed; every other one found the mismatch by name
+          for (const r of results) {
+            if (r.overlapped) expect(r.skipped).toBe(true);
+            else expect(r.failingTerms.join()).toBe(MEMBERSHIP_TERMS);
+          }
           expect(results.filter((r) => r.switchedOff)).toHaveLength(1);
           expect(await purchasesOn()).toBe(false);
           expect(await offAudits()).toBe(audits0 + 1);
           expect(await alerts()).toBe(alerts0 + 1);
-          expect(await runCount()).toBe(runs0 + 10);
+          expectRows((await runCount()) - runs0);
         },
       );
+    }
+
+    it("US-58: ten runs at once on a broken book (every run is stored): overlapping runs are skipped, one switch-off, one audit, one alert", async () => {
+      await tenAtOnceOnABrokenBook((stored) => {
+        expect(stored).toBeGreaterThanOrEqual(1);
+        expect(stored).toBeLessThanOrEqual(10);
+      });
+    });
+
+    it("US-58: ten runs at once on a broken book at the default interval store exactly one record", async () => {
+      await pool.query(
+        `INSERT INTO core.config_version (values, effective_from, note)
+         SELECT values || '{"reconciliation_min_interval_seconds":"3600"}'::jsonb, now() - interval '1 second', 'test: default interval'
+           FROM core.config_version ORDER BY id DESC LIMIT 1`,
+      );
+      try {
+        await tenAtOnceOnABrokenBook((stored) => expect(stored).toBe(1));
+      } finally {
+        await everyCall();
+      }
     });
 
     it("US-58: ten clean runs at once while the interval is long store one record (the others are skipped)", async () => {
@@ -579,11 +609,18 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
   describe("least privilege and an append-only history", () => {
     it("app_jobs runs the step; no other application role can; nobody can run the helpers directly", async () => {
       const web = { role: "app_web", userId: admin.userId };
-      expect(await stateOf(pool, "SELECT core.reconciliation_step()", [], { role: "app_jobs" })).toBe(
+      expect(await stateOf(pool, "SELECT core.reconciliation_begin()", [], { role: "app_jobs" })).toBe(
         "no error",
       );
       for (const role of ["app_web", "app_pay", "npc_worker", "research_ro", "anon", "authenticated"]) {
-        expect(await stateOf(pool, "SELECT core.reconciliation_step()", [], { role }), role).toBe("42501");
+        for (const sql of [
+          "SELECT core.reconciliation_begin()",
+          "SELECT core.reconciliation_step(gen_random_uuid())",
+          "SELECT core.reconciliation_failed(gen_random_uuid(), 'ERROR')",
+          "SELECT core.reconciliation_stale_check()",
+        ]) {
+          expect(await stateOf(pool, sql, [], { role }), `${role}: ${sql}`).toBe("42501");
+        }
       }
       for (const role of ["app_jobs", "app_web", "app_pay"]) {
         for (const sql of [
@@ -591,6 +628,8 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
           "SELECT core.purchases_switch_off(gen_random_uuid(), ARRAY['GRANTS'])",
           "SELECT core.reconciliation_identity()",
           "SELECT core.purchases_switch_view()",
+          "SELECT core.reconciliation_register_failure(gen_random_uuid(), 'ERROR')",
+          "SELECT core.reconciliation_status()",
         ]) {
           expect(await stateOf(pool, sql, [], role === "app_web" ? web : { role }), `${role}: ${sql}`).toBe(
             "42501",
@@ -663,7 +702,7 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
           expect(view.runs.length).toBeLessThanOrEqual(5);
           const [latest, ...rest] = view.runs;
           expect(latest?.ok).toBe(false);
-          expect(latest?.failingTerms).toEqual(["MEMBERSHIP_PRICES"]);
+          expect(latest?.failingTerms).toEqual(["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"]);
           expect(typeof latest?.totals.mintedPaise).toBe("bigint");
           // the run that found it switched purchases off
           expect(latest?.switchedOff).toBe(true);
@@ -737,7 +776,7 @@ describe("daily reconciliation (migrations 0130 and 0131)", () => {
           >;
           expect(bad).toMatchObject({
             status: "mismatch",
-            failingTerms: ["MEMBERSHIP_PRICES"],
+            failingTerms: ["MEMBERSHIP_PRICES", "JOURNAL_LEGS_MATCH_RECORDS"],
             purchasesEnabled: false,
           });
           const status = await asAdmin("SELECT core.admin_status() AS r");

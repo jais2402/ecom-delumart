@@ -209,7 +209,11 @@ describe("reconciliation identities (migration 0132)", () => {
     it("US-58: a fabricated MINT under COMPANY_REGISTRATION with a matching wallet credit is COMPANY_REGISTRATION_RECORDS", async () => {
       const u = await user(pool);
       const f = fabricated("COMPANY_REGISTRATION", MINT, u.ledgerAccountId, 5_000);
-      await planted(f.plants, f.repairs, ["COMPANY_REGISTRATION_RECORDS"]);
+      await planted(f.plants, f.repairs, [
+        "COMPANY_REGISTRATION_RECORDS",
+        "JOURNALS_HAVE_ONE_RECORD",
+        "JOURNAL_LEGS_MATCH_RECORDS",
+      ]);
     });
 
     for (const event of ["COMPENSATION", "REVERSAL", "ACCOUNT_RETIREMENT"] as const) {
@@ -301,7 +305,7 @@ describe("reconciliation identities (migration 0132)", () => {
       const a = await user(pool);
       const b = await user(pool);
       const f = fabricated("PURCHASE", a.ledgerAccountId, b.ledgerAccountId, 100);
-      await planted(f.plants, f.repairs, ["PURCHASE_JOURNALS_HAVE_ORDERS"]);
+      await planted(f.plants, f.repairs, ["JOURNALS_HAVE_ONE_RECORD", "PURCHASE_JOURNALS_HAVE_ORDERS"]);
     });
 
     it("US-58: the seller credit missing from an order, with the wallet following, is ORDERS_MATCH_POSTINGS", async () => {
