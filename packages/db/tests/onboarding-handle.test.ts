@@ -6,6 +6,7 @@ import { onboardingStatus, recordBirthdate, recordHandle, recordPhoneVerified } 
 import { filterAvailableHandles, handleAvailability, updateProfile } from "../src/profile";
 import { provisionAccount as provisionAs } from "../src/provision";
 import {
+  clearUsername,
   createTestDatabase,
   provisionAccount,
   provisionInput,
@@ -27,7 +28,7 @@ const safe = (n: number) => Array.from(randomBytes(n), (b) => "bcdfghjkqvwxz"[b 
 const fresh = () => `lamps-${safe(9)}`;
 
 /**
- * Owner request "Get the handle name in the onboarding" (migration 0140, docs/decisions.md #20):
+ * Owner request "Get the handle name in the onboarding" (migration 0140, docs/decisions.md #25):
  * the handle step after the phone step, the read-only availability check, suggestions, the status
  * flags, the requirement at provisioning, and the earlier behaviour that must still hold.
  */
@@ -344,10 +345,10 @@ describe("onboarding handle step (owner request, migration 0140)", () => {
         )
       ).rows[0]?.s ?? Buffer.alloc(0),
     );
-    // the day counter already at its limit (300): the next call is refused whatever the minute counter says
+    // the day counter already at its limit (600): the next call is refused whatever the minute counter says
     await pool.query(
       `INSERT INTO core.rate_counter (scope, subject, window_start, count)
-       VALUES ('handle.check.day', $1, to_timestamp(floor(extract(epoch FROM clock_timestamp()) / 86400) * 86400), 300)`,
+       VALUES ('handle.check.day', $1, to_timestamp(floor(extract(epoch FROM clock_timestamp()) / 86400) * 86400), 600)`,
       [day],
     );
     expect(await codeOf(handleAvailability(pool, { authSessionId: a.sid, handle: fresh() }))).toBe(
@@ -548,6 +549,139 @@ describe("onboarding handle step (owner request, migration 0140)", () => {
         "UPDATE core.deployment_setting SET value = 'sms' WHERE key = 'identity.phone_verification'",
       );
     }
+  });
+
+  // ------------------------------------------------------------------ review fixes (0142)
+  it.each([
+    ["c1ub-x", "club-x"],
+    ["pixe1-y", "pixel-y"],
+    ["mrnoonq", "mmoonq"],
+    ["lamp-works", "lampworks"],
+    ["d3lulu-fan", "delulu-fan"],
+  ])("owner review M1: %s and %s claimed at once never both succeed", async (a, b) => {
+    for (let round = 0; round < 3; round++) {
+      const tag = safe(5);
+      const us = await Promise.all([signedIn(true), signedIn(true), signedIn(true), signedIn(true)]);
+      const names = [a, b, a, b].map((n) => `${n}-${tag}${round}`.slice(0, 24));
+      const results = await Promise.all(
+        us.map((u, i) => codeOf(recordHandle(pool, { authSessionId: u.sid, handle: names[i] ?? "" }))),
+      );
+      // the confusable fold may make some of these NOT_ALLOWED/INVALID outright; at most one can ever be saved
+      expect(results.filter((r) => r === "ok").length, `${a}/${b} ${results}`).toBeLessThanOrEqual(1);
+      const held = (
+        await pool.query(
+          "SELECT handle FROM core.user_profile WHERE id = ANY($1::uuid[]) AND handle IS NOT NULL",
+          [us.map((u) => u.input.userId)],
+        )
+      ).rows;
+      expect(held.length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("owner review M1: the pair c1ub/club is really contested (one wins, the other is TAKEN)", async () => {
+    const tag = safe(6);
+    const x = await signedIn(true);
+    const y = await signedIn(true);
+    const out = await Promise.all([
+      codeOf(recordHandle(pool, { authSessionId: x.sid, handle: `c1ub-${tag}` })),
+      codeOf(recordHandle(pool, { authSessionId: y.sid, handle: `club-${tag}` })),
+    ]);
+    expect([...out].sort()).toEqual(["HANDLE_TAKEN", "ok"]);
+  });
+
+  const dayCounter = async (userId: string): Promise<number> =>
+    Number(
+      (
+        await pool.query<{ count: number }>(
+          `SELECT coalesce(sum(count), 0)::int AS count FROM core.rate_counter
+            WHERE scope = 'handle.check.day' AND subject = sha256(convert_to('handle.check.day:' || $1::text, 'UTF8'))`,
+          [userId],
+        )
+      ).rows[0]?.count ?? 0,
+    );
+  const setDayCounter = (userId: string, n: number) =>
+    pool.query(
+      `INSERT INTO core.rate_counter (scope, subject, window_start, count)
+       VALUES ('handle.check.day', sha256(convert_to('handle.check.day:' || $1::text, 'UTF8')),
+               to_timestamp(floor(extract(epoch FROM clock_timestamp()) / 86400) * 86400), $2)
+       ON CONFLICT (scope, subject, window_start) DO UPDATE SET count = $2`,
+      [userId, n],
+    );
+
+  it("owner review M2: every suggestion candidate counts against the same daily budget as a check", async () => {
+    const a = await signedIn(true);
+    await filterAvailableHandles(pool, {
+      authSessionId: a.sid,
+      candidates: Array.from({ length: 12 }, fresh),
+    });
+    expect(await dayCounter(a.input.userId)).toBe(12);
+    await handleAvailability(pool, { authSessionId: a.sid, handle: fresh() });
+    expect(await dayCounter(a.input.userId)).toBe(13);
+    await setDayCounter(a.input.userId, 595);
+    expect(
+      await codeOf(
+        filterAvailableHandles(pool, { authSessionId: a.sid, candidates: Array.from({ length: 12 }, fresh) }),
+      ),
+    ).toBe("RATE_LIMITED");
+    expect(
+      await codeOf(
+        filterAvailableHandles(pool, { authSessionId: a.sid, candidates: Array.from({ length: 3 }, fresh) }),
+      ),
+    ).toBe("ok");
+  });
+
+  it("owner review M2: refused and successful record_handle attempts count, and the daily budget stops them", async () => {
+    const holder = await signedIn(true);
+    const taken = fresh();
+    await recordHandle(pool, { authSessionId: holder.sid, handle: taken });
+    const a = await signedIn(true);
+    for (let i = 0; i < 3; i++)
+      expect(await codeOf(recordHandle(pool, { authSessionId: a.sid, handle: taken }))).toBe("HANDLE_TAKEN");
+    expect(await codeOf(recordHandle(pool, { authSessionId: a.sid, handle: "ab" }))).toBe(
+      "VALIDATION_FAILED",
+    );
+    expect(await dayCounter(a.input.userId)).toBe(4);
+    await setDayCounter(a.input.userId, 600);
+    expect(await codeOf(recordHandle(pool, { authSessionId: a.sid, handle: fresh() }))).toBe("RATE_LIMITED");
+    expect(await codeOf(recordHandle(pool, { authSessionId: a.sid, handle: taken }))).toBe("RATE_LIMITED");
+    expect(await codeOf(filterAvailableHandles(pool, { authSessionId: a.sid, candidates: [fresh()] }))).toBe(
+      "RATE_LIMITED",
+    );
+    expect(await codeOf(handleAvailability(pool, { authSessionId: a.sid, handle: fresh() }))).toBe(
+      "RATE_LIMITED",
+    );
+    // the first claim through the profile edit counts too
+    const p = await provisionAccount(pool, provisionInput());
+    await clearUsername(pool, p.userId);
+    await setDayCounter(p.userId, 600);
+    expect(await codeOf(updateProfile(pool, { authSessionId: p.authSessionId, handle: fresh() }))).toBe(
+      "RATE_LIMITED",
+    );
+  });
+
+  it.each(["-abcdef", "abcdef-", "ab--cdefg"])(
+    "owner review m1: the profile edit refuses the malformed handle %s",
+    async (h) => {
+      const p = await provisionAccount(pool, provisionInput());
+      await clearUsername(pool, p.userId);
+      expect(await codeOf(updateProfile(pool, { authSessionId: p.authSessionId, handle: h }))).toBe(
+        "VALIDATION_FAILED",
+      );
+    },
+  );
+
+  it("owner review m4: the shape of a legacy random DeluluPay id is refused as a username, longer or shorter is fine", async () => {
+    const u = await signedIn(true);
+    expect(await handleAvailability(pool, { authSessionId: u.sid, handle: "dm-abcdefghij" })).toBe("INVALID");
+    expect(await codeOf(recordHandle(pool, { authSessionId: u.sid, handle: "dm-abcdefghij" }))).toBe(
+      "VALIDATION_FAILED",
+    );
+    expect(await handleAvailability(pool, { authSessionId: u.sid, handle: `dm-${safe(11)}` })).toBe(
+      "AVAILABLE",
+    );
+    expect(await handleAvailability(pool, { authSessionId: u.sid, handle: `dm-${safe(9)}` })).toBe(
+      "AVAILABLE",
+    );
   });
 
   // ------------------------------------------------------------------ grants

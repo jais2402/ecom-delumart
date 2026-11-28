@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { checkHandle } from "@/server/handles";
 import { route } from "@/server/http";
+import { RATE_RULES } from "@/server/rate-limit";
 
 /**
  * POST /api/v1/onboarding/handle/check {handle}: is this handle free for the signed-in player?
@@ -12,6 +13,10 @@ import { route } from "@/server/http";
  * handle stays out of URLs and logs.
  */
 export const POST = route(
-  { auth: "session", body: z.strictObject({ handle: z.string().max(64) }) },
+  {
+    auth: "session",
+    body: z.strictObject({ handle: z.string().max(64) }),
+    rateLimits: [{ rule: RATE_RULES.handleCheckAddress }],
+  },
   async ({ body, session }) => ({ json: await checkHandle(session.id, body.handle) }),
 );

@@ -10,7 +10,7 @@ import { onboardingView } from "@/server/views";
 /**
  * POST /api/v1/onboarding/handle {handle}: the onboarding step that chooses the player's public
  * handle (the name shown on reviews, the shop and the profile; never an email or phone). Available
- * after the phone step; until the account opens the handle can be changed by choosing again.
+ * after the phone step. A username is chosen once: another value is USERNAME_LOCKED (409); the same one again is accepted.
  *
  * Refusals carry the reason in `error.details.reason`: VALIDATION_FAILED for a malformed handle
  * (INVALID), HANDLE_TAKEN for a reserved name or look-alike or text that fails the screen
@@ -21,7 +21,7 @@ export const POST = route(
   {
     auth: "session",
     body: z.strictObject({ handle: z.string().max(64) }),
-    rateLimits: [{ rule: RATE_RULES.handleSetActor }],
+    rateLimits: [{ rule: RATE_RULES.handleSetAddress }, { rule: RATE_RULES.handleSetActor }],
   },
   async ({ body, session }) => {
     const local = localHandleCheck(body.handle);

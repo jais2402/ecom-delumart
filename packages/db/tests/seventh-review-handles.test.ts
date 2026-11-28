@@ -7,14 +7,7 @@ import { companyQuote } from "../src/company";
 import { createCoupon } from "../src/merchant";
 import { updateProfile } from "../src/profile";
 import { codeOf, type ProductFixture, user } from "./checkout-fixtures";
-import {
-  createTestDatabase,
-  plant,
-  stateOf,
-  type TestDatabase,
-  type TestUser,
-  uuidv7,
-} from "./helpers";
+import { createTestDatabase, plant, stateOf, type TestDatabase, type TestUser, uuidv7 } from "./helpers";
 import { creator, ensureCategories } from "./listing-fixtures";
 import { completePassport, published } from "./selling-fixtures";
 

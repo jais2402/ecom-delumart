@@ -27,10 +27,11 @@ export const POST = route({ auth: "session" }, async ({ request, session }) => {
         phoneFingerprint: profile.phoneFingerprint,
         cardNumbers,
         alias: bankAlias(),
-        upiStyleId: delulupayId(profile.handle),
+        // the username names the DeluluPay id; if that id is somehow held, retry with a random one instead of failing
+        upiStyleId: delulupayId(attempt === 1 ? profile.handle : null),
       });
     } catch (error) {
-      // BUSY: an alias or id collided (or a lock timed out); fresh random names, same identity
+      // BUSY: an alias or id collided (or a lock timed out); fresh random names (also the DeluluPay id), same identity
       if (
         !(error instanceof DomainError && error.code === "BUSY") ||
         attempt >= SERVER_CONFIG.provision.attempts

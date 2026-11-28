@@ -21,8 +21,10 @@ const check = (b: Browser, handle: string, options: Parameters<Browser["call"]>[
   b.call(R.handleCheck.POST, "POST", "/api/v1/onboarding/handle/check", { body: { handle }, ...options });
 const choose = (b: Browser, handle: string) =>
   b.call(R.handle.POST, "POST", "/api/v1/onboarding/handle", { body: { handle } });
-const suggestions = (b: Browser) =>
-  b.call(R.handleSuggestions.GET, "GET", "/api/v1/onboarding/handle/suggestions");
+const suggestions = (b: Browser, q?: string) =>
+  b.call(R.handleSuggestions.POST, "POST", "/api/v1/onboarding/handle/suggestions", {
+    body: q === undefined ? {} : { q },
+  });
 
 /** A signed-in browser that finished the phone step. */
 async function withPhone(email = uniqueEmail()): Promise<Browser> {
@@ -275,11 +277,7 @@ describe("owner request: suggested handles", () => {
     const b = await withPhone();
     const holder = await withPhone();
     expect((await choose(holder, "moonlamp-7")).status).toBe(200);
-    const res = await b.call(
-      R.handleSuggestions.GET,
-      "GET",
-      "/api/v1/onboarding/handle/suggestions?q=moonlamp",
-    );
+    const res = await suggestions(b, "moonlamp");
     expect(res.status).toBe(200);
     const list = res.json.suggestions as unknown as string[];
     const near = list.filter((h) => /^moonlamp-?[0-9]{1,2}$/.test(h));
@@ -292,14 +290,11 @@ describe("owner request: suggested handles", () => {
 
   it("owner requirement: typed text that is a reserved word or look-alike yields no near suggestions, and q is length limited", async () => {
     const b = await withPhone();
-    const res = await b.call(R.handleSuggestions.GET, "GET", "/api/v1/onboarding/handle/suggestions?q=admin");
+    const res = await suggestions(b, "admin");
     for (const h of res.json.suggestions as unknown as string[]) expect(h.startsWith("admin")).toBe(false);
-    const long = await b.call(
-      R.handleSuggestions.GET,
-      "GET",
-      `/api/v1/onboarding/handle/suggestions?q=${"a".repeat(41)}`,
-    );
-    expect(long.status).toBe(400);
+    expect((await suggestions(b, "a".repeat(41))).status).toBe(400);
+    // the typed text travels in the body: a GET is not a route any more
+    expect(R.handleSuggestions).not.toHaveProperty("GET");
   });
 
   it("uses nothing personal: no part of the email, phone or birthdate appears in any suggestion", async () => {
@@ -321,5 +316,90 @@ describe("owner request: suggested handles", () => {
         expect(s, fragment).not.toContain(fragment);
       }
     }
+  });
+});
+
+describe("owner review: enumeration limits and fallbacks", () => {
+  /** Accounts that all come from one client address. */
+  async function sameAddress(n: number): Promise<Browser[]> {
+    const first = await withPhone();
+    const rest = await Promise.all(Array.from({ length: n - 1 }, () => withPhone()));
+    for (const b of rest) b.peer = first.peer;
+    return [first, ...rest];
+  }
+
+  it("M2: the check is limited per client address (120 a minute) across accounts", async () => {
+    const accounts = await sameAddress(5);
+    let limited = 0;
+    for (const b of accounts) {
+      for (let i = 0; i < 28; i++) {
+        const res = await check(b, uniqueHandle());
+        if (res.status === 429) limited++;
+      }
+    }
+    expect(limited).toBeGreaterThan(0);
+    const fresh = await withPhone();
+    fresh.peer = accounts[0]?.peer ?? null;
+    expect((await check(fresh, uniqueHandle())).status).toBe(429);
+  });
+
+  it("M2: saving is limited per client address (30 a minute) across accounts, refused attempts included", async () => {
+    const holder = await withPhone();
+    const taken = uniqueHandle();
+    expect((await choose(holder, taken)).status).toBe(200);
+    const accounts = await sameAddress(5);
+    let limited = 0;
+    for (const b of accounts) {
+      for (let i = 0; i < 8; i++) {
+        if ((await choose(b, taken)).status === 429) limited++;
+      }
+    }
+    expect(limited).toBeGreaterThan(0);
+  });
+
+  it("M2: suggestions are limited per client address (60 a minute) across accounts", async () => {
+    const accounts = await sameAddress(4);
+    let limited = 0;
+    for (const b of accounts) {
+      for (let i = 0; i < 16; i++) {
+        if ((await suggestions(b, "lamps")).status === 429) limited++;
+      }
+    }
+    expect(limited).toBeGreaterThan(0);
+  });
+
+  it("M2: one account's suggestions use up its daily budget (every candidate counts) and then even a check is refused", async () => {
+    const b = await withPhone();
+    let status = 200;
+    for (let i = 0; i < 60 && status === 200; i++) status = (await suggestions(b, "lamps")).status;
+    expect(status).toBe(429);
+    expect((await check(b, uniqueHandle())).status).toBe(429);
+    expect((await choose(b, uniqueHandle())).status).toBe(429);
+  });
+
+  it("m4: provisioning falls back to a random DeluluPay id when the username's id is already held, instead of BUSY", async () => {
+    const other = await signedIn();
+    expect((await onboard(other)).status).toBe(200);
+    expect((await other.call(R.provision.POST, "POST", "/api/v1/onboarding/provision")).status).toBe(201);
+    const otherHandle = str((await other.call(R.me.GET, "GET", "/api/v1/me")).json.profile?.handle);
+    const b = await withPhone();
+    const handle = uniqueHandle();
+    expect((await choose(b, handle)).status).toBe(200);
+    expect(
+      (
+        await b.call(R.birthdate.POST, "POST", "/api/v1/onboarding/birthdate", {
+          body: { birthdate: "1994-07-19" },
+        })
+      ).status,
+    ).toBe(200);
+    // another account already holds this username's DeluluPay id
+    await app.db.pool.query(
+      "UPDATE core.bank_account SET upi_style_id = $1 WHERE user_id = (SELECT id FROM core.user_profile WHERE handle = $2)",
+      [`${handle}@delulu`, otherHandle],
+    );
+    const opened = await b.call(R.provision.POST, "POST", "/api/v1/onboarding/provision");
+    expect(opened.status).toBe(201);
+    const wallet = await b.call(R.wallet.GET, "GET", "/api/v1/wallet");
+    expect(str(wallet.json.delulupayId)).toMatch(/^dm-[a-z]{10}@delulu$/);
   });
 });

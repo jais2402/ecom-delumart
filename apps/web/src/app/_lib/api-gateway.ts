@@ -87,9 +87,10 @@ export function createApiGateway(): OnboardingGateway {
     },
     async suggestHandles(typed = "") {
       try {
-        const result = await api<{ suggestions: string[] }>(
-          `/api/v1/onboarding/handle/suggestions?q=${encodeURIComponent(typed)}`,
-        );
+        const result = await api<{ suggestions: string[] }>("/api/v1/onboarding/handle/suggestions", {
+          method: "POST",
+          body: { q: typed },
+        });
         return result.suggestions;
       } catch {
         // suggestions are a convenience: typing a handle works without them

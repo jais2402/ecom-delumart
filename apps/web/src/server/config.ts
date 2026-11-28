@@ -169,11 +169,16 @@ export const SERVER_CONFIG = {
     /** The signed-in player's own review reads per account (the product page's private overlay). */
     reviewReadActor: { scope: "reviews.read.actor", by: "actor", limit: 120, windowSeconds: 60 },
     /**
-     * Handle choices saved in onboarding per account. The read-only availability check and the
-     * suggestions are limited inside the database per account (migration 0140: 30 a minute and 300
-     * a day; 20 suggestion calls an hour), so only the write has a rule here.
+     * Username choices in onboarding. The database limits each account itself (migrations 0140 and 0142):
+     * the availability check 30 a minute, and one daily budget of 600 shared by checks, suggestion
+     * CANDIDATES and save attempts (refused or not), plus 120 suggestion calls an hour. These are the outer
+     * ring: per account for saves, and per client address for all three routes so that many accounts from
+     * one address cannot together walk the name space.
      */
     handleSetActor: { scope: "handle.set.actor", by: "actor", limit: 10, windowSeconds: 60 },
+    handleSetAddress: { scope: "handle.set.address", by: "address", limit: 30, windowSeconds: 60 },
+    handleCheckAddress: { scope: "handle.check.address", by: "address", limit: 120, windowSeconds: 60 },
+    handleSuggestAddress: { scope: "handle.suggest.address", by: "address", limit: 60, windowSeconds: 60 },
     /** Blocks and unblocks per account. */
     blockActor: { scope: "blocks.write.actor", by: "actor", limit: 30, windowSeconds: 60 },
     /** Browser analytics events per client address (beyond it events are dropped, still 204). */

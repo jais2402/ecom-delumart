@@ -126,10 +126,10 @@ const PRIVATE: PrivateRoute[] = [
   },
   {
     name: "handle suggestions",
-    handler: R.handleSuggestions.GET,
-    method: "GET",
+    handler: R.handleSuggestions.POST,
+    method: "POST",
     path: "/api/v1/onboarding/handle/suggestions",
-    options: () => ({}),
+    options: () => ({ body: { q: "lamps" } }),
   },
   {
     name: "birthdate",

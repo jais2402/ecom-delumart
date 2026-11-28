@@ -133,7 +133,18 @@ export async function recordHandle(
   pool: Pool,
   input: { authSessionId: string; handle: string },
 ): Promise<OnboardingStatus> {
-  return asPay(pool, input.authSessionId, (c) =>
-    one<OnboardingStatus>(c, "SELECT core.record_handle($1) AS r", [input.handle]),
+  const r = await asPay(pool, input.authSessionId, (c) =>
+    one<OnboardingStatus & { refused?: "INVALID" | "TAKEN" }>(c, "SELECT core.record_handle($1) AS r", [
+      input.handle,
+    ]),
   );
+  // refusals are returned, not raised, so that the attempt stays counted against the daily budget (0142)
+  if (r.refused === "INVALID") {
+    throw new DomainError(
+      "VALIDATION_FAILED",
+      "a handle is 3 to 24 lowercase letters, digits and single inner hyphens",
+    );
+  }
+  if (r.refused === "TAKEN") throw new DomainError("HANDLE_TAKEN", "this handle is not available");
+  return r;
 }
