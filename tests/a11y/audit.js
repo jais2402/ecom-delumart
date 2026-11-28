@@ -383,7 +383,9 @@ async function toBankStep(page, method) {
     for (const role of ['anon', 'user', 'owner', 'admin', 'mocked']) {
       if (role === 'admin' && process.env.SKIP_ADMIN) continue;
       const signedIn = role !== 'anon' && role !== 'mocked';
-      const list = pages.filter((p) => (p.as || (p.signedIn ? 'user' : 'anon')) === role);
+      // ONLY=/console/ audits just the pages whose path or label contains the text
+      const list = pages.filter((p) => (p.as || (p.signedIn ? 'user' : 'anon')) === role)
+        .filter((p) => !process.env.ONLY || (p.label || p.path).includes(process.env.ONLY));
       if (list.length === 0) continue;
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, baseURL: BASE });
       const page = await ctx.newPage();
