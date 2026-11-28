@@ -4,6 +4,9 @@
 // Signed-out visitor adds two products -> cart + "Sign in to check out" -> sign in and onboard ->
 // merge keeps both -> third product -> Express where offered -> remove one -> pay from the bank
 // balance -> success lists the items -> cart empty -> collection -> owned product shown as owned.
+// The quick cart bar (a fixed "Quick cart" section while the cart has items) is checked along the way:
+// it appears after an add, its total matches the cart page, removing the last item hides it, and it
+// never shows on /cart or /checkout.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -74,6 +77,10 @@ async function api(page, path) {
   }, path);
 }
 
+const quickCart = (page) => page.getByRole("region", { name: "Quick cart" });
+async function noQuickCart(page, where) {
+  assert.equal(await quickCart(page).count(), 0, `the quick cart is shown on ${where}`);
+}
 const removeButtons = (page) => page.getByRole("button", { name: /^Remove .+ from cart$/ });
 const cartLink = (page) => page.getByRole("link", { name: /^Cart, \d+ items?$/ });
 async function headerCount(page) {
@@ -127,6 +134,31 @@ try {
     assert.equal(await headerCount(page), 2);
   });
 
+  await step(
+    "signed out: the quick cart shows both items (phone: count and View cart; hidden on the product page; no total)",
+    async () => {
+      // the product page has its own sticky price bar on phones: no quick cart there below 768px
+      assert.equal(await quickCart(page).isVisible(), false, "quick cart covers the product page on a phone");
+      await page.goto("/");
+      await quickCart(page).waitFor();
+      await quickCart(page)
+        .getByRole("link", { name: /^2 items/ })
+        .waitFor();
+      await quickCart(page).getByRole("link", { name: "View cart" }).waitFor();
+      await noOverflow(page, "/ with the quick cart (390)");
+      await page.setViewportSize({ width: 320, height: 800 });
+      await noOverflow(page, "/ with the quick cart (320)");
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const bar = quickCart(page);
+      for (const p of products.slice(0, 2)) await bar.getByText(p.name).first().waitFor();
+      assert.equal(await bar.getByRole("button", { name: /^Remove .+ from cart$/ }).count(), 2);
+      await bar.getByText(/Totals appear after you sign in/).waitFor();
+      await bar.getByRole("link", { name: "View cart" }).waitFor();
+      await shot(page, "cart-01b-quick-cart-signed-out");
+      await page.setViewportSize({ width: 390, height: 844 });
+    },
+  );
+
   await step("signed out: localStorage holds only product ids", async () => {
     const stored = await localCart(page);
     const keys = Object.keys(stored);
@@ -149,6 +181,7 @@ try {
       for (const p of products.slice(0, 2)) await page.getByText(p.name).first().waitFor();
       await page.getByRole("link", { name: "Sign in to check out" }).waitFor();
       await page.getByText(/Totals appear after you sign in/).waitFor();
+      await noQuickCart(page, "/cart");
       await noOverflow(page, "/cart signed out (390)");
       await page.setViewportSize({ width: 320, height: 800 });
       await noOverflow(page, "/cart signed out (320)");
@@ -214,6 +247,7 @@ try {
       .waitFor();
     await page.getByRole("region", { name: "Order summary" }).getByText("Balance after").waitFor();
     await page.getByText("Fictional money").first().waitFor();
+    await noQuickCart(page, "/cart (signed in)");
     await noOverflow(page, "/cart (390)");
     await page.setViewportSize({ width: 320, height: 800 });
     await noOverflow(page, "/cart (320)");
@@ -287,6 +321,7 @@ try {
     await page.getByRole("button", { name: "Check out" }).click();
     await page.waitForURL(/\/checkout\//);
     await page.getByRole("heading", { level: 2, name: "Payment", exact: true }).waitFor();
+    await noQuickCart(page, "/checkout");
     await page.getByRole("radio", { name: /Bank balance/ }).check();
     // one page: the delivery section lists each seller group with its speed, the summary lists the items
     const delivery = page.getByRole("region", { name: "Delivery", exact: true });
@@ -353,6 +388,52 @@ try {
     await page.getByRole("link", { name: "Shop DeluluMart" }).waitFor();
     assert.equal(await headerCount(page), 0);
   });
+
+  await step(
+    "quick cart: appears after an add and announces it once; total matches the cart page; removing the last item hides it",
+    async () => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      // signed in, so the cart is the account cart and the bar carries the server's total
+      await addFromProductPage(products[2]);
+      const announced = page.getByRole("status").filter({ hasText: "Added to cart." });
+      await announced.waitFor({ state: "attached" });
+      assert.match(await announced.textContent(), /^Added to cart\. 1 item, total ₹[\d,.]+/);
+      await quickCart(page).waitFor();
+      await quickCart(page).getByText(products[2].name).first().waitFor();
+      // a fresh page load announces nothing
+      await page.goto("/");
+      await quickCart(page).waitFor();
+      assert.equal(
+        await page.getByRole("status").filter({ hasText: "Added to cart." }).count(),
+        0,
+        "an add was announced on page load",
+      );
+      const total = quickCart(page).getByTestId("quick-cart-total");
+      await total.waitFor();
+      const barTotal = (await total.locator('[aria-hidden="true"]').textContent()).trim();
+      assert.match(barTotal, /^₹[\d,.]+/);
+      await page.goto("/cart");
+      const summary = page.getByRole("region", { name: "Order summary" });
+      await summary.getByText("Total", { exact: true }).waitFor();
+      await page.waitForFunction(
+        () => document.querySelector('[aria-label="Order summary"]')?.getAttribute("aria-busy") !== "true",
+      );
+      assert.ok(
+        (await summary.textContent()).includes(barTotal),
+        `cart total differs from the bar's ${barTotal}`,
+      );
+      await page.getByText(products[2].name).first().waitFor();
+      await noQuickCart(page, "/cart");
+      // remove the last item from the bar: it goes away, and so does the header count
+      await page.goto("/");
+      await quickCart(page)
+        .getByRole("button", { name: `Remove ${products[2].name} from cart` })
+        .click();
+      await quickCart(page).waitFor({ state: "detached" });
+      assert.equal(await headerCount(page), 0);
+      await page.setViewportSize({ width: 390, height: 844 });
+    },
+  );
 
   await step("both items are in the collection", async () => {
     await page.goto("/account/collection");

@@ -47,6 +47,7 @@ export * from "./ProductCard";
 export * from "./ProductGrid";
 export * from "./ProductRail";
 export * from "./PromoTile";
+export * from "./QuickCartBar";
 export * from "./Receipt";
 export * from "./RecoveryPanel";
 export * from "./RegistrationReview";

@@ -5,6 +5,7 @@ import {
   hydrateCart,
   LOCAL_CART_KEY,
   MAX_LOCAL_LINES,
+  onCartAdded,
   removeFromCart,
   resetCartForTests,
   syncCartWithSession,
@@ -88,6 +89,21 @@ describe("cart store", () => {
     await addToCart(id(1));
     await removeFromCart(id(1));
     expect(storage.getItem(LOCAL_CART_KEY)).toBeNull();
+  });
+
+  it("tells listeners once per new add, not for a repeat, a refusal or a page-load hydration", async () => {
+    const listener = vi.fn();
+    const off = onCartAdded(listener);
+    storage.setItem(LOCAL_CART_KEY, JSON.stringify([id(1)]));
+    hydrateCart();
+    expect(listener).not.toHaveBeenCalled();
+    await addToCart(id(2));
+    expect(listener).toHaveBeenCalledTimes(1);
+    await addToCart(id(2));
+    expect(listener).toHaveBeenCalledTimes(1);
+    off();
+    await addToCart(id(3));
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it("hydrates only valid ids from storage", () => {

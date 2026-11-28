@@ -24,6 +24,7 @@ import { SHOP_CONFIG } from "../_lib/shop-config";
 import { DELIVERY_PILL } from "../_lib/speeds";
 import { useFullCatalog } from "../_lib/use-full-catalog";
 import { useProducts } from "../_lib/use-products";
+import { QuickCart } from "./QuickCart";
 
 const SERVICES = [
   { name: "Deals", href: "/deals" },
@@ -189,6 +190,7 @@ export function SessionHeader({ searchDefaultValue }: { searchDefaultValue?: str
         accountLabel={accountLabel}
         {...(tab ? { current: tab } : {})}
       />
+      <QuickCart />
     </>
   );
 }

@@ -30,6 +30,7 @@ export * from "./PinField";
 export * from "./PriceBlock";
 export * from "./ProductCardSkeleton";
 export * from "./PromoCard";
+export * from "./QuickCartChip";
 export * from "./ResendCountdown";
 export * from "./ScrollRow";
 export * from "./SearchBar";

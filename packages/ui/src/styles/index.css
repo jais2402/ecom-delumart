@@ -55,6 +55,7 @@
   --radius-pill: 999px;
   --shadow-raised: var(--dd-shadow-raised);
   --shadow-overlay: var(--dd-shadow-overlay);
+  --shadow-bar: var(--dd-shadow-bar);
   --container-content: 1240px;
   --spacing-touch: 44px;
 }
@@ -69,6 +70,28 @@
   @media (max-width: 767.98px) {
     body:has([data-tab-bar]) {
       padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    }
+  }
+  /* Room for the quick cart bar (it sits above the tab bar on phones). data-quick-cart="desktop"
+     is the variant hidden on phones, so it only adds room from 768px. */
+  @media (max-width: 767.98px) {
+    body:has([data-quick-cart="all"]) {
+      padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+    }
+  }
+  @media (min-width: 768px) {
+    body:has([data-quick-cart]) {
+      padding-bottom: 6rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-quick-cart] {
+      animation: dd-slide-up 200ms ease-out;
+    }
+  }
+  @keyframes dd-slide-up {
+    from {
+      transform: translateY(100%);
     }
   }
   :focus-visible {
