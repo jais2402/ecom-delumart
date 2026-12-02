@@ -11,6 +11,7 @@
 | [engineering-standards.md](engineering-standards.md) | Development approach, coding standards, testing strategy and test catalogue, review mechanism, skills and agents, cost control | You are about to write or review code |
 | [design-system.md](design-system.md) | Daydream design system: tokens, atomic levels, component inventory, rules | You are building a screen |
 | [decisions.md](decisions.md) | Choices made on the owner's behalf, and those only the owner can make | You want to check or reverse a default |
+| [journal.md](journal.md) | Dated log of what changed and went live, and the ordered next tasks | You are picking up the work or want to know what is next |
 | [build-status.md](build-status.md) | What is built and verified, what is not, known limits | You want the honest state of the code |
 | [execution-plan.md](execution-plan.md) | Phases, milestones, exit gates, weekly rhythm, cut list, first ten days | You are deciding what to build next |
 | [deploy-runbook.md](deploy-runbook.md) | Step-by-step production deployment on Vercel + Supabase: settings, environment variables, migrations, first Super Admin, jobs, what to verify on first deploy, errors, key rotation, rollback | You are deploying or operating production |

@@ -12,9 +12,22 @@ pnpm lint             # biome check
 pnpm format           # biome check --write
 pnpm dev              # web app on :3000
 pnpm --filter @delulu/core test     # one package
+pnpm e2e              # every browser spec + accessibility audit (needs pnpm dev:setup and pnpm dev running)
 ```
 
-Run `pnpm typecheck && pnpm lint && pnpm test` before saying a change is done. Report failures as failures.
+Run `pnpm typecheck && pnpm lint && pnpm test` before saying a change is done. Report failures as failures. A change to a page or a user flow also needs the browser specs (`pnpm e2e`); a new page must be added to `tests/e2e/pages.spec.mjs` or its route check fails.
+
+## Where things stand
+
+Read `docs/journal.md` first: it has the dated log of what went live and the ordered **next tasks**. `docs/build-status.md` has the full state. Production is Vercel (`ecom-delumart-web.vercel.app`) plus Supabase; the owner runs production migrations from their Mac with `pnpm db:migrate:prod --confirm <project-ref>`.
+
+## Working rules learned the hard way
+
+- Never push code that needs a new migration until the owner is ready to run it: the branch deploys to production on push.
+- Before browser tests, start the dev server on a clean cache (`rm -rf apps/web/.next`), and use a fresh `delulu_dev` (drop it, then `pnpm dev:setup`); a stale cache makes pages reload in a loop.
+- Screen-reader-only text (`VisuallyHidden`, `sr-only`) is absolutely positioned: give its row or pill `relative`, or the page scrolls sideways on phones.
+- A request that carries a one-use Turnstile token must not be retried (`retry: false` in `api()`).
+- Never ask the owner to paste passwords, keys or connection strings with passwords into chat; owner scripts ask for secrets at hidden prompts.
 
 ## Layout
 

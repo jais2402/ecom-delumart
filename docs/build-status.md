@@ -1,6 +1,6 @@
 # Build status
 
-What exists in the codebase, what has been verified, and what is not built. Updated 22 November 2026.
+What exists in the codebase, what has been verified, and what is not built. Updated 2 December 2026. The dated log of changes and the next tasks are in [journal.md](journal.md).
 
 ## How to check it yourself
 
@@ -99,6 +99,10 @@ node tests/a11y/audit.js
 | Super Admin safety | 24-hour delayed, cancellable action queue (migration 0090, decisions.md #16): propose with reason and recent sign-in, cancel, jobs step runs each due action once; versioned configuration changes for four allow-listed fee keys with bounds, applying to future orders only; public announcement banner; console pages Pending actions and Configuration | `admin-actions` suites in db and web; `tests/e2e/admin-actions.spec.mjs` |
 | Username in onboarding | A required, once-only public username after the phone step (decisions.md #25, migrations 0140 and 0141): live availability check (rate-limited per account), suggestions from the typed text and a word list, case- and confusable-folded uniqueness, `USERNAME_LOCKED` afterwards, read-only on the profile; provisioning refuses an account with none; accounts that finished onboarding earlier are not blocked | `onboarding-handle` suites in db and web, `handle-suggestions` and `HandleForm` unit tests, `tests/e2e/handle.spec.mjs` (written; not run in this worktree) |
 | Screens | Storefront, sign-in and onboarding, cart, checkout, receipt and tracking, account, selling hub, passport, shop registration, public shop page, studio (products, orders, earnings, inventory, coupons, appeals), console (moderation, reports, analytics) | Seven browser journeys (21, 19, 15, 17, 15, 10 and 9 steps) |
+| Storefront redesign and quick cart | Product page (bento gallery, price bar, reviews card, Description and Delivery panels, related rail), home (hero carousel with pause, category icons, hot picks, promo bento, shop row, hand-picked tabs), category banner and cards; a quick cart bar shown only when the cart has items, with server totals | ui and web suites; `tests/e2e/cart.spec.mjs`; `tests/e2e/pages.spec.mjs` |
+| Wave 1: findability | Sitemap and robots, canonical links, Product, Breadcrumb, Organization and WebSite structured data, Open Graph tags; filters (in stock, on sale, shop, Zap) and Favourites and On sale sorts in the address; ratings on cards; usual price and saving on cart lines (decision #26) | `tests/e2e/seo.spec.mjs`, `tests/e2e/filters.spec.mjs`, web and ui suites |
+| Wave 2: content and contact | Sub-categories with a studio picker and `?sub=` filtering (migration 0150); store news through the 24-hour queue (0151); Contact form with encrypted reply address, Turnstile and rate limits, console Messages with audited reveal (0152); stronger screening of numbers, payment codes and spelled-out links in core and every SQL backstop (0153); FAQ help centre with search and FAQPage data; cookie and storage notice; grid or list view (decision #27) | `sub-categories`, `store-news`, `contact`, `screening-backstop` suites in db; `wave2` in web; `tests/e2e/contact.spec.mjs`, `store-news.spec.mjs`, `help-notice.spec.mjs` |
+| Every-page browser check | `tests/e2e/pages.spec.mjs` visits every route as visitor, buyer, newcomer, seller and Super Admin at 1280 and 390 px (status, h1, console and page errors, overflow, images, focus, no-store); `pnpm e2e` runs every spec and the accessibility audit | 235 page checks passing; audit 0 issues |
 | Process | Standards, test catalogue, review mechanism, project agents with model tiers | `docs/engineering-standards.md`, `CLAUDE.md`, `.claude/agents/` |
 
 Total: 2,191 automated tests passing; lint, typecheck and production build clean.
@@ -128,12 +132,12 @@ Nine independent adversarial reviews, each followed by a fix round with tests th
 
 | Area | Missing |
 |---|---|
-| Real sign-in | Built (email link, email code, Google, optional SMS) and tested against a local fake of Supabase only. It has never run against a real Supabase project. |
-| Deployment | Scripts, Vercel configuration, a scheduled-jobs workflow and `docs/deploy-runbook.md` exist. The migrations have never run on real Supabase; the runbook lists 30 assumptions to verify on first deploy. The Turnstile check on sign-in and phone steps has only run against a local stand-in; Cloudflare's own widget has never loaded. |
+| Real sign-in | Running on real Supabase with Turnstile. On 29 November the live sign-in email failed with a Supabase 500 (most likely the Gmail SMTP app password); not yet confirmed fixed. Google sign-in is hidden. |
+| Deployment | Live on Vercel with Supabase; migrations to 0143 applied in production. Wave 2 needs 0150 to 0153 applied by the owner. Scheduled jobs and reconciliation run once a day (Vercel free plan), so new listings publish the next day. |
 | Back office | Console configuration areas beyond the four fee settings (catalogue, delivery, payments). The delayed queue has no kind yet for minting, platform coupon budgets, reversals or research exports; the alert email for queue steps and sign-ins (an outbox row is written, `TODO(email-sender)`) and the passkey are not built. Analytics has no hourly figures and no export. |
 | Payments | Warehouse purchases, reversals, pay on delivery, further banks, a console screen for the payment method settings |
 | Sale price extras | Scheduled sale end |
-| Shopping extras | Public shelf, share cards, Express on seed products |
+| Shopping extras | Public shelf, share cards, Express on seed products, mega menu, notifications, back-in-stock alerts, also-bought, order notes, newest sort and New badge (decision #26) |
 | Later phases | Worker draft editing and submission for owner review, brand teams, extra warehouses, collector screens, NPC sandbox, experiments, research dataset |
 | Legal | Privacy notice, terms, research wording |
 
